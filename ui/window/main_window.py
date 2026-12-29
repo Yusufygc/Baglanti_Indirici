@@ -1,7 +1,7 @@
 import os
 import sys
 
-from PySide6.QtCore import Qt, QUrl, Slot
+from PySide6.QtCore import QSize, Qt, QUrl, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFontMetrics, QPalette
 from PySide6.QtWidgets import (
     QDialog,
@@ -29,8 +29,6 @@ from ui.window.compact_bubble import CompactBubble
 from ui.window.controller import MainWindowController
 from version import __version__
 
-_THEME_TOGGLE_ICON = {"dark": "☀", "light": "🌙"}
-
 
 class MainWindow(QWidget):
     def __init__(self):
@@ -50,6 +48,8 @@ class MainWindow(QWidget):
         self._active_tab = "all"
         self._theme_name = load_theme()
         self._compact_bubble: CompactBubble | None = None
+        self._app_update_timer = None
+        self._app_update_worker = None
         self._last_status_key: tuple[str, bool, int] | None = None
         self._last_status_error: bool | None = None
 
@@ -63,9 +63,16 @@ class MainWindow(QWidget):
         self._apply_dark_title_bar()
 
     def closeEvent(self, event):
+        if self._app_update_timer is not None and self._app_update_timer.isActive():
+            self._app_update_timer.stop()
         if self._compact_bubble is not None:
             self._compact_bubble.close()
         self.controller.shutdown()
+        worker = self._app_update_worker
+        if worker is not None and worker.isRunning() and not worker.wait(3000):
+            worker.terminate()
+            worker.wait(1000)
+        self._app_update_worker = None
         super().closeEvent(event)
 
     def _apply_dark_title_bar(self) -> None:
@@ -97,7 +104,6 @@ class MainWindow(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        root.addWidget(self._create_top_header())
         root.addWidget(self._create_command_section())
 
         panel_wrapper = QWidget()
@@ -109,51 +115,37 @@ class MainWindow(QWidget):
 
         root.addWidget(self._create_status_bar())
 
-    def _create_top_header(self) -> QFrame:
-        header = QFrame()
-        header.setObjectName("topHeader")
-        header.setFixedHeight(52)
+    def _create_command_section(self) -> QWidget:
+        section = QWidget()
+        layout = QVBoxLayout(section)
+        layout.setContentsMargins(20, 12, 20, 12)
+        layout.setSpacing(10)
 
-        layout = QHBoxLayout(header)
-        layout.setContentsMargins(20, 0, 16, 0)
-        layout.setSpacing(8)
-
-        icon_label = QLabel()
-        icon_label.setPixmap(IconManager.app_icon().pixmap(20, 20))
-        icon_label.setStyleSheet("background: transparent;")
-        layout.addWidget(icon_label)
-
-        title = QLabel("Bağlantı İndirici")
-        title.setObjectName("appBrandTitle")
-        layout.addWidget(title)
-
-        layout.addStretch(1)
+        utility_row = QHBoxLayout()
+        utility_row.setContentsMargins(0, 0, 0, 0)
+        utility_row.setSpacing(8)
+        utility_row.addStretch(1)
 
         self.btn_instagram_login = QPushButton(self._instagram_button_label())
         self.btn_instagram_login.setObjectName("igPillButton")
         self.btn_instagram_login.setFixedHeight(32)
+        self.btn_instagram_login.setIconSize(QSize(15, 15))
         self.btn_instagram_login.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_instagram_login.clicked.connect(self._open_instagram_login)
         self._update_instagram_button_state()
-        layout.addWidget(self.btn_instagram_login)
+        utility_row.addWidget(self.btn_instagram_login)
 
-        self.btn_compact_mode = ModernButton("◎", "icon", self._enter_compact_mode)
+        self.btn_compact_mode = ModernButton("", "icon", self._enter_compact_mode)
+        self.btn_compact_mode.setIconSize(QSize(16, 16))
         self.btn_compact_mode.setToolTip("Kompakt moda küçült")
-        layout.addWidget(self.btn_compact_mode)
+        utility_row.addWidget(self.btn_compact_mode)
 
-        self.btn_theme_toggle = ModernButton(
-            _THEME_TOGGLE_ICON[self._theme_name], "icon", self._on_theme_toggle
-        )
+        self.btn_theme_toggle = ModernButton("", "icon", self._on_theme_toggle)
+        self.btn_theme_toggle.setIconSize(QSize(16, 16))
         self.btn_theme_toggle.setToolTip("Tema değiştir")
-        layout.addWidget(self.btn_theme_toggle)
+        utility_row.addWidget(self.btn_theme_toggle)
 
-        return header
-
-    def _create_command_section(self) -> QWidget:
-        section = QWidget()
-        layout = QVBoxLayout(section)
-        layout.setContentsMargins(20, 16, 20, 12)
-        layout.setSpacing(10)
+        layout.addLayout(utility_row)
 
         hero_box = QFrame()
         hero_box.setObjectName("heroInputBox")
@@ -202,12 +194,13 @@ class MainWindow(QWidget):
             self._folder_chip_label(),
             "chip",
             self._select_directory,
-            icon=IconManager.get("folder"),
         )
+        self.btn_folder_chip.setIconSize(QSize(15, 15))
         self.btn_folder_chip.setToolTip(self.download_dir)
         toolbar.addWidget(self.btn_folder_chip)
 
-        self.btn_filename_toggle = ModernButton("✎ Özel ad", "chip", self._toggle_filename_row)
+        self.btn_filename_toggle = ModernButton("Özel ad", "chip", self._toggle_filename_row)
+        self.btn_filename_toggle.setIconSize(QSize(14, 14))
         self.btn_filename_toggle.setProperty("active", False)
         self.btn_filename_toggle.setToolTip("Özel dosya adı belirle")
         toolbar.addWidget(self.btn_filename_toggle)
@@ -324,13 +317,17 @@ class MainWindow(QWidget):
     def _instagram_button_label(self) -> str:
         from core.instagram import session as ig_session
 
-        return "Instagram ✓" if ig_session.has_session() else "Instagram Giriş"
+        return "Instagram Bağlı" if ig_session.has_session() else "Instagram Giriş"
 
     def _update_instagram_button_state(self) -> None:
         from core.instagram import session as ig_session
 
         connected = ig_session.has_session()
-        self.btn_instagram_login.setText("Instagram ✓" if connected else "Instagram Giriş")
+        t = THEMES[self._theme_name]
+        self.btn_instagram_login.setText("Instagram Bağlı" if connected else "Instagram Giriş")
+        self.btn_instagram_login.setIcon(
+            IconManager.get("instagram", t["success"] if connected else t["text_secondary"], 15)
+        )
         self.btn_instagram_login.setProperty("connected", connected)
         self.btn_instagram_login.style().unpolish(self.btn_instagram_login)
         self.btn_instagram_login.style().polish(self.btn_instagram_login)
@@ -358,10 +355,26 @@ class MainWindow(QWidget):
         self.set_status(message, error=True)
         self._refresh_instagram_button()
 
+    def _refresh_icons(self) -> None:
+        t = THEMES[self._theme_name]
+        theme_icon = "sun" if self._theme_name == "dark" else "moon"
+        self.btn_theme_toggle.setIcon(IconManager.get(theme_icon, t["text_secondary"], 16))
+        self.btn_compact_mode.setIcon(IconManager.get("compact", t["text_secondary"], 16))
+        self.btn_folder_chip.setIcon(IconManager.get("folder", t["accent"], 15))
+        self.btn_filename_toggle.setIcon(IconManager.get("edit", t["text_secondary"], 14))
+        self.btn_download.setIcon(IconManager.get("download", t["text_button"], 15))
+        self.btn_download.setIconSize(QSize(15, 15))
+        self._update_instagram_button_state()
+
     def _apply_theme(self) -> None:
         self.setStyleSheet(StyleManager.get_main_stylesheet(self._theme_name))
-        self.btn_theme_toggle.setText(_THEME_TOGGLE_ICON[self._theme_name])
+        self._refresh_icons()
         self._refresh_input_placeholders()
+        self._last_status_error = None
+        if hasattr(self, "lbl_status_bar"):
+            self._apply_status_color(False)
+        for card in self._rendered_rows.values():
+            card.apply_theme(self._theme_name)
         if self.isVisible():
             self._apply_dark_title_bar()
         if self._compact_bubble is not None:
@@ -552,6 +565,7 @@ class MainWindow(QWidget):
                 on_cancel=self.controller.cancel_download,
                 on_retry=self.controller.retry_download,
                 on_open_folder=self._open_path,
+                theme_name=self._theme_name,
             )
             self._rendered_rows[job.id] = card
             if job.status in (JobStatus.QUEUED, JobStatus.RUNNING):
@@ -640,8 +654,7 @@ class MainWindow(QWidget):
         self.btn_filename_toggle.style().polish(self.btn_filename_toggle)
 
     def _folder_chip_label(self) -> str:
-        name = os.path.basename(os.path.normpath(self.download_dir)) or self.download_dir
-        return f"{name} ▾"
+        return os.path.basename(os.path.normpath(self.download_dir)) or self.download_dir
 
     def _select_directory(self) -> None:
         new_dir = QFileDialog.getExistingDirectory(self, "İndirme Dizinini Seç", self.download_dir)
@@ -682,6 +695,14 @@ class MainWindow(QWidget):
 
     # -- Yardımcılar --------------------------------------------------- #
 
+    def _apply_status_color(self, error: bool) -> None:
+        theme = THEMES[self._theme_name]
+        color = theme["danger"] if error else theme["text_muted"]
+        self.lbl_status_bar.setStyleSheet(
+            f"background: transparent; font-size:12px; font-weight:600; color:{color};"
+        )
+        self._last_status_error = error
+
     def set_status(self, text: str, error: bool = False) -> None:
         avail = max(self.lbl_status_bar.width(), 160)
         key = (text, error, avail)
@@ -695,11 +716,7 @@ class MainWindow(QWidget):
         self.lbl_status_bar.setText(elided)
         self.lbl_status_bar.setToolTip(text if elided != text else "")
         if self._last_status_error is not error:
-            color = "#F0526A" if error else "#8591A6"
-            self.lbl_status_bar.setStyleSheet(
-                f"background: transparent; font-size:12px; font-weight:600; color:{color};"
-            )
-            self._last_status_error = error
+            self._apply_status_color(error)
 
     def _set_ready(self, ready: bool) -> None:
         self.btn_download.setEnabled(ready)

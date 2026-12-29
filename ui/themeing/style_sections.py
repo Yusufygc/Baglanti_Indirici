@@ -17,18 +17,6 @@ def global_styles(t):
 
 def text_styles(t):
     return f"""
-        #topHeader {{
-            background-color: {t["surface"]};
-            border-bottom: 1px solid {t["border"]};
-        }}
-
-        #appBrandTitle {{
-            font-size: 15px;
-            font-weight: 700;
-            color: {t["text"]};
-            background: transparent;
-        }}
-
         #headerTitle {{
             font-size: {fs["title"]}px;
             font-weight: 800;
@@ -426,8 +414,8 @@ def control_styles(t):
         }}
 
         #segmentControl QPushButton[active="true"] {{
-            background-color: {t["surface_elevated"]};
-            color: {t["text"]};
+            background-color: {t["accent"]};
+            color: {t["text_button"]};
             font-weight: 700;
         }}
 
@@ -537,10 +525,24 @@ def compact_bubble_styles(t):
         #compactUrlInput {{
             background: transparent;
             border: none;
-            padding: 0px 16px 0px 4px;
+            padding: 0px 6px 0px 2px;
             color: {t["text_button"]};
             font-weight: 600;
-            selection-background-color: rgba(8, 16, 24, 60);
+            selection-background-color: rgba(255, 255, 255, 80);
+        }}
+
+        #compactActionButton {{
+            background: transparent;
+            border: none;
+            border-radius: 14px;
+            color: {t["text_button"]};
+            font-size: 13px;
+            font-weight: 700;
+            padding: 0px;
+        }}
+
+        #compactActionButton:hover {{
+            background-color: rgba(0, 0, 0, 32);
         }}
     """
 

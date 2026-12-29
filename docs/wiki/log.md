@@ -2,6 +2,14 @@
 
 Kronolojik kayıt, en yeni en üstte. Format: `## [YYYY-AA-GG] [İŞLEM_TİPİ] | Kısa Açıklama`
 
+## [2026-12-30] UI | Karbon-Zumrut tema, tikla-ac bubble, merkezi 2x HiDPI SVG ikonlar ve QThread fix
+
+- **QThread GC cokmesi duzeltildi:** `main.py::_schedule_app_update_check` icindeki `QTimer.singleShot` closure'i 3. saniyede GC edilip `AppUpdateCheckWorker` calisirken yok ediliyordu (`QThread: Destroyed while thread is still running`). Timer ve worker referanslari `window` uzerine tasindi; `closeEvent` ve `controller.shutdown()` takili ag denetim thread'ini `wait` + `terminate` ile guvenle kapatiyor.
+- **Karbon & Zumrut tema:** Logoyla uyumlu notr karbon yuzeyler (`#09090B`/`#121215`/`#1A1A1F`) ve zumrut yesili vurgu (`#22C55E`).
+- **Cift baslik temizligi:** Tekrar eden `#topHeader` ve `"Baglanti Indirici"` yazisi kaldirildi; yardimci butonlar URL kutusu ustunde sagda sade bir seride alindi.
+- **Tikla-ac `CompactBubble` (hover yok):** `enterEvent`/`leaveEvent` kaldirildi; `5px` esikli tikla vs surukle ayrimi, `⤢` (buyut), `✕` (daralt) ve `Esc` destegi eklendi.
+- **Merkezi vektor SVG ikon sistemi:** `icons/` altina 13 temiz 24x24 `currentColor` SVG eklendi/guncellendi; `IconManager` `QSvgRenderer` + `2x` HiDPI (once tam `QRectF` render, sonra `setDevicePixelRatio(2.0)` — kirpilma duzeltildi) ile tum arayuzde emojilerin/Unicode sembollerin yerini aldi. 99/99 test + `ruff` temiz.
+
 ## [2026-12-30] FEATURE | Python 3.13 Prod hazirligi (kararli exe, Inno Setup, GitHub guncelleme, CI/CD)
 
 `D002-HazirPromptlar/Prod hazırlığı` rehberleri Python 3.13.17 ile kuruldu:

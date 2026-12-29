@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from core.domain import DownloadJob, DownloadMode, JobStatus
 from core.platform.registry import default_registry
 from ui.assets.icons import IconManager
+from ui.themeing.theme import THEMES
 
 
 def _looks_like_url(value: str) -> bool:
@@ -65,6 +66,7 @@ class DownloadRowCard(QFrame):
         on_cancel=None,
         on_retry=None,
         on_open_folder=None,
+        theme_name: str = "dark",
         parent=None,
     ):
         super().__init__(parent)
@@ -72,6 +74,7 @@ class DownloadRowCard(QFrame):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         self._job = job
+        self._theme_name = theme_name
         self._full_title = ""
         self._full_meta = ""
         self._on_cancel = on_cancel
@@ -124,9 +127,10 @@ class DownloadRowCard(QFrame):
         actions.setContentsMargins(0, 0, 0, 0)
         actions.setSpacing(4)
 
-        self.btn_cancel = QPushButton("✕")
+        self.btn_cancel = QPushButton()
         self.btn_cancel.setObjectName("rowDangerIconButton")
         self.btn_cancel.setFixedSize(30, 30)
+        self.btn_cancel.setIconSize(QSize(14, 14))
         self.btn_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_cancel.setToolTip("İptal et")
         self.btn_cancel.clicked.connect(self._handle_cancel)
@@ -135,16 +139,16 @@ class DownloadRowCard(QFrame):
         self.btn_folder = QPushButton()
         self.btn_folder.setObjectName("rowIconButton")
         self.btn_folder.setFixedSize(30, 30)
-        self.btn_folder.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_folder.setIcon(IconManager.get("folder_open"))
         self.btn_folder.setIconSize(QSize(15, 15))
+        self.btn_folder.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_folder.setToolTip("Klasörde Göster")
         self.btn_folder.clicked.connect(self._handle_open_folder)
         actions.addWidget(self.btn_folder)
 
-        self.btn_retry = QPushButton("↻")
+        self.btn_retry = QPushButton()
         self.btn_retry.setObjectName("rowIconButton")
         self.btn_retry.setFixedSize(30, 30)
+        self.btn_retry.setIconSize(QSize(14, 14))
         self.btn_retry.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_retry.setToolTip("Tekrar İndir")
         self.btn_retry.clicked.connect(self._handle_retry)
@@ -154,7 +158,15 @@ class DownloadRowCard(QFrame):
 
         self._last_strip_color = ""
         self._last_meta_object = "rowMeta"
+        self.apply_theme(self._theme_name)
         self.update_job(job)
+
+    def apply_theme(self, theme_name: str) -> None:
+        self._theme_name = theme_name
+        t = THEMES.get(theme_name, THEMES["dark"])
+        self.btn_cancel.setIcon(IconManager.get("close", t["text_muted"], 14))
+        self.btn_folder.setIcon(IconManager.get("folder_open", t["accent"], 15))
+        self.btn_retry.setIcon(IconManager.get("retry", t["text_muted"], 14))
 
     def _handle_cancel(self) -> None:
         if self._on_cancel:
