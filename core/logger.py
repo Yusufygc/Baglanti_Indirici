@@ -67,5 +67,5 @@ def enable_native_crash_dump() -> None:
         return
     _configure()
     os.makedirs(_LOG_DIR, exist_ok=True)
-    _native_crash_file = open(_NATIVE_CRASH_LOG_PATH, "a", encoding="utf-8")
+    _native_crash_file = open(_NATIVE_CRASH_LOG_PATH, "a", encoding="utf-8")  # noqa: SIM115
     faulthandler.enable(file=_native_crash_file, all_threads=True)

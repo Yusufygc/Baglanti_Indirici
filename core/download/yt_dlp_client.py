@@ -2,8 +2,9 @@ import yt_dlp
 
 from core.config import get_ffmpeg_path
 from core.instagram import session as ig_session
-from .errors import DownloadError
 from core.platform.service import PlatformService
+
+from .errors import DownloadError
 
 # Instagram'in login duvarina takildigini gosteren yt-dlp hata izleri (bkz.
 # yt-dlp #17074 - 2026 Temmuz'unda Instagram API'sini degistirip gonderiler icin

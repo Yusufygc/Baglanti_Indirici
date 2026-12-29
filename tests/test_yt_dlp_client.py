@@ -1,10 +1,9 @@
 import pytest
-
 import yt_dlp
 
-from core.download.yt_dlp_client import YtDlpClient
 from core.download.errors import DownloadError
 from core.download.service import DownloadRequest
+from core.download.yt_dlp_client import YtDlpClient
 from core.instagram import session as ig_session
 
 

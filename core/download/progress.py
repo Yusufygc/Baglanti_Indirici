@@ -1,6 +1,5 @@
 import re
 
-
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 

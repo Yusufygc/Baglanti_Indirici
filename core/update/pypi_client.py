@@ -2,7 +2,6 @@ import json
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import Optional
 
 from .errors import UpdateError
 
@@ -14,8 +13,8 @@ TIMEOUT_SECONDS = 10
 class ReleaseInfo:
     version: str
     wheel_url: str
-    sha256: Optional[str]
-    size: Optional[int]
+    sha256: str | None
+    size: int | None
 
 
 class PyPiClient:

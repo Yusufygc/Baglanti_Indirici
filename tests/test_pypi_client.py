@@ -47,14 +47,18 @@ def test_fetch_latest_release_parses_wheel_entry():
 def test_fetch_latest_release_raises_when_no_wheel():
     payload = {"info": {"version": "2025.11.03"}, "urls": [{"packagetype": "sdist", "url": "x"}]}
 
-    with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
-        with pytest.raises(UpdateError):
-            PyPiClient("yt-dlp").fetch_latest_release()
+    with (
+        patch("urllib.request.urlopen", return_value=_fake_response(payload)),
+        pytest.raises(UpdateError),
+    ):
+        PyPiClient("yt-dlp").fetch_latest_release()
 
 
 def test_fetch_latest_release_raises_when_no_version():
     payload = {"info": {}, "urls": []}
 
-    with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
-        with pytest.raises(UpdateError):
-            PyPiClient("yt-dlp").fetch_latest_release()
+    with (
+        patch("urllib.request.urlopen", return_value=_fake_response(payload)),
+        pytest.raises(UpdateError),
+    ):
+        PyPiClient("yt-dlp").fetch_latest_release()

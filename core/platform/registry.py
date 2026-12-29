@@ -60,7 +60,7 @@ class PlatformRegistry:
             if profile.name == platform:
                 return profile
         if platform == "Web":
-            return PlatformProfile("Web", tuple(), "#8B91A7")
+            return PlatformProfile("Web", (), "#8B91A7")
         return None
 
     def format_options(self, platform: str, mode: str) -> dict:

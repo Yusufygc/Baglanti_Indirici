@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Callable
 from uuid import uuid4
 
 
@@ -16,7 +16,7 @@ class DownloadMode(str, Enum):
     AUDIO = "ses"
 
     @classmethod
-    def from_value(cls, value: str) -> "DownloadMode":
+    def from_value(cls, value: str) -> DownloadMode:
         if value == cls.AUDIO.value:
             return cls.AUDIO
         return cls.VIDEO
@@ -55,7 +55,7 @@ class DownloadJob:
     progress_percent: int = 0
     status_message: str = "Bekliyor"
 
-    def update(self, **changes) -> "DownloadJob":
+    def update(self, **changes) -> DownloadJob:
         return replace(self, **changes)
 
 

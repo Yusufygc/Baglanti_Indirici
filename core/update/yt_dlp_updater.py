@@ -6,13 +6,12 @@ import shutil
 import tempfile
 import urllib.request
 import zipfile
-from typing import Optional, Tuple
 
 from .errors import UpdateError
 from .pypi_client import PyPiClient, ReleaseInfo
 
 
-def _parse_version(v: str) -> Tuple[int, ...]:
+def _parse_version(v: str) -> tuple[int, ...]:
     parts = []
     for chunk in v.split("."):
         digits = "".join(ch for ch in chunk if ch.isdigit())
@@ -21,7 +20,7 @@ def _parse_version(v: str) -> Tuple[int, ...]:
 
 
 class YtDlpUpdater:
-    def __init__(self, lib_dir: str, pypi_client: Optional[PyPiClient] = None):
+    def __init__(self, lib_dir: str, pypi_client: PyPiClient | None = None):
         # lib_dir: get_yt_dlp_lib_dir()'in dondurdugu klasor (yt_dlp/'nin parent'i)
         self.lib_dir = lib_dir
         self.pypi_client = pypi_client or PyPiClient("yt-dlp")
@@ -30,7 +29,7 @@ class YtDlpUpdater:
         import yt_dlp.version
         return yt_dlp.version.__version__
 
-    def check_for_update(self) -> Tuple[bool, ReleaseInfo]:
+    def check_for_update(self) -> tuple[bool, ReleaseInfo]:
         release = self.pypi_client.fetch_latest_release()
         installed = self.get_installed_version()
         is_newer = _parse_version(release.version) > _parse_version(installed)

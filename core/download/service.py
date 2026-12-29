@@ -1,7 +1,9 @@
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 from .engine import CancelledDownload, DownloadEngine
+
+__all__ = ["CancelledDownload", "DownloadEvents", "DownloadRequest", "DownloadService"]
 
 
 @dataclass(frozen=True)

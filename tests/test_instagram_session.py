@@ -18,7 +18,8 @@ def test_write_netscape_cookies_format(monkeypatch, tmp_path):
         (".instagram.com", "/", True, 0, "csrftoken", "tok"),
     ])
 
-    content = open(cookies_file, encoding="utf-8").read()
+    with open(cookies_file, encoding="utf-8") as f:
+        content = f.read()
     assert content.startswith("# Netscape HTTP Cookie File")
     lines = [ln for ln in content.splitlines() if ln and not ln.startswith("#")]
     fields = lines[0].split("\t")

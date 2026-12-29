@@ -26,13 +26,15 @@ def test_parse_version_orders_correctly():
 
 def test_check_for_update_detects_newer_version(tmp_path):
     updater = YtDlpUpdater(str(tmp_path))
-    with patch.object(updater, "get_installed_version", return_value="2024.01.01"):
-        with patch.object(
+    with (
+        patch.object(updater, "get_installed_version", return_value="2024.01.01"),
+        patch.object(
             updater.pypi_client,
             "fetch_latest_release",
             return_value=ReleaseInfo(version="2025.11.03", wheel_url="x", sha256=None, size=None),
-        ):
-            is_newer, release = updater.check_for_update()
+        ),
+    ):
+        is_newer, release = updater.check_for_update()
 
     assert is_newer is True
     assert release.version == "2025.11.03"
@@ -40,13 +42,15 @@ def test_check_for_update_detects_newer_version(tmp_path):
 
 def test_check_for_update_reports_up_to_date(tmp_path):
     updater = YtDlpUpdater(str(tmp_path))
-    with patch.object(updater, "get_installed_version", return_value="2025.11.03"):
-        with patch.object(
+    with (
+        patch.object(updater, "get_installed_version", return_value="2025.11.03"),
+        patch.object(
             updater.pypi_client,
             "fetch_latest_release",
             return_value=ReleaseInfo(version="2025.11.03", wheel_url="x", sha256=None, size=None),
-        ):
-            is_newer, _release = updater.check_for_update()
+        ),
+    ):
+        is_newer, _release = updater.check_for_update()
 
     assert is_newer is False
 
@@ -83,9 +87,11 @@ def test_install_update_rejects_wheel_without_yt_dlp_package(tmp_path):
     release = ReleaseInfo(version="2099.01.01", wheel_url="x", sha256=None, size=None)
     updater = YtDlpUpdater(str(lib_dir))
 
-    with patch.object(updater, "_download_wheel", return_value=buffer.getvalue()):
-        with pytest.raises(UpdateError):
-            updater.install_update(release)
+    with (
+        patch.object(updater, "_download_wheel", return_value=buffer.getvalue()),
+        pytest.raises(UpdateError),
+    ):
+        updater.install_update(release)
 
 
 def test_install_update_rejects_bad_zip(tmp_path):
@@ -95,9 +101,11 @@ def test_install_update_rejects_bad_zip(tmp_path):
     release = ReleaseInfo(version="2099.01.01", wheel_url="x", sha256=None, size=None)
     updater = YtDlpUpdater(str(lib_dir))
 
-    with patch.object(updater, "_download_wheel", return_value=b"not a zip file"):
-        with pytest.raises(UpdateError):
-            updater.install_update(release)
+    with (
+        patch.object(updater, "_download_wheel", return_value=b"not a zip file"),
+        pytest.raises(UpdateError),
+    ):
+        updater.install_update(release)
 
 
 def test_download_wheel_rejects_sha256_mismatch(tmp_path):
@@ -105,7 +113,8 @@ def test_download_wheel_rejects_sha256_mismatch(tmp_path):
     updater = YtDlpUpdater(str(tmp_path))
 
     class _Resp:
-        headers = {}
+        def __init__(self):
+            self.headers = {}
 
         def __enter__(self):
             return self
@@ -119,6 +128,5 @@ def test_download_wheel_rejects_sha256_mismatch(tmp_path):
                 return b"some bytes"
             return b""
 
-    with patch("urllib.request.urlopen", return_value=_Resp()):
-        with pytest.raises(UpdateError):
-            updater._download_wheel(release, None)
+    with patch("urllib.request.urlopen", return_value=_Resp()), pytest.raises(UpdateError):
+        updater._download_wheel(release, None)

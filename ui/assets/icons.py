@@ -1,9 +1,11 @@
-import sys
 import os
+import sys
 from pathlib import Path
-from PySide6.QtWidgets import QApplication, QStyle
-from PySide6.QtGui import QIcon
+from typing import ClassVar
+
 from PySide6.QtCore import QSize
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication, QStyle
 
 
 class IconManager:
@@ -11,7 +13,7 @@ class IconManager:
     Merkezi icon yöneticisi.
     Hem geliştirme ortamında hem PyInstaller EXE'de doğru path döndürür.
     """
-    _cache: dict = {}
+    _cache: ClassVar[dict] = {}
     _base_dir: str | None = None
 
     @classmethod
