@@ -35,21 +35,31 @@ def _schedule_app_update_check(app: QApplication, window: MainWindow) -> None:
     from core.update.app_update_worker import AppUpdateCheckWorker
     from ui.window.update_dialog import AppUpdateDialog
 
-    state: dict = {"worker": None}
+    timer = QTimer(window)
+    timer.setSingleShot(True)
+    timer.setInterval(3000)
 
     def _start() -> None:
         worker = AppUpdateCheckWorker()
-        state["worker"] = worker
+        # QTimer tek seferlik calistiktan sonra closure GC edilir; referans window'da kalmali.
+        window._app_update_worker = worker
 
         def _on_found(info) -> None:
             dialog = AppUpdateDialog(info, parent=window)
             dialog.quit_requested.connect(app.quit)
             dialog.exec()
 
+        def _on_finished() -> None:
+            if window._app_update_worker is worker:
+                window._app_update_worker = None
+
         worker.signals.update_found.connect(_on_found)
+        worker.finished.connect(_on_finished)
         worker.start()
 
-    QTimer.singleShot(3000, _start)
+    window._app_update_timer = timer
+    timer.timeout.connect(_start)
+    timer.start()
 
 
 def main():

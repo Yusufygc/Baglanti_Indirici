@@ -86,9 +86,12 @@ class MainWindowController:
         self.queue_service.pause_queue()
         for job in list(self.queue_service.active_jobs()):
             self.cancel_download(job.id)
-        for worker in (self.worker, self._update_check_worker, self._update_install_worker):
+        for worker in (self.worker, self._update_install_worker):
             if worker and worker.isRunning():
                 worker.wait(wait_ms)
+        if self._update_check_worker and self._update_check_worker.isRunning() and not self._update_check_worker.wait(wait_ms):
+            self._update_check_worker.terminate()
+            self._update_check_worker.wait(1000)
 
     def _ensure_worker(self):
         if self.is_running():
