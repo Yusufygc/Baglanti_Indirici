@@ -1,4 +1,5 @@
 from ui.assets.font_manager import FontManager
+
 from .theme import FONT_SIZES as fs
 from .theme import THEMES
 
@@ -16,6 +17,18 @@ def global_styles(t):
 
 def text_styles(t):
     return f"""
+        #topHeader {{
+            background-color: {t["surface"]};
+            border-bottom: 1px solid {t["border"]};
+        }}
+
+        #appBrandTitle {{
+            font-size: 15px;
+            font-weight: 700;
+            color: {t["text"]};
+            background: transparent;
+        }}
+
         #headerTitle {{
             font-size: {fs["title"]}px;
             font-weight: 800;
@@ -25,23 +38,23 @@ def text_styles(t):
 
         #headerSubtitle {{
             font-size: {fs["subtitle"]}px;
-            color: {t["text"]};
+            color: {t["text_muted"]};
             font-weight: 500;
             margin-bottom: 6px;
         }}
 
         #formLabel {{
             font-size: {fs["label"]}px;
-            font-weight: 800;
-            color: {t["text"]};
-            letter-spacing: 0.8px;
+            font-weight: 700;
+            color: {t["text_soft"]};
+            letter-spacing: 0.6px;
             background: transparent;
         }}
 
         #helperText {{
             font-size: {fs["helper"]}px;
-            color: {t["text"]};
-            font-weight: 600;
+            color: {t["text_muted"]};
+            font-weight: 500;
             margin-top: 2px;
             background: transparent;
         }}
@@ -49,7 +62,21 @@ def text_styles(t):
         #errorText {{
             font-size: {fs["helper"]}px;
             color: {t["danger"]};
-            margin-top: 2px;
+            background: transparent;
+            margin-top: 0px;
+        }}
+
+        #emptyStateTitle {{
+            font-size: 14px;
+            font-weight: 700;
+            color: {t["text_secondary"]};
+            background: transparent;
+        }}
+
+        #emptyStateHint {{
+            font-size: 12px;
+            color: {t["text_muted"]};
+            background: transparent;
         }}
     """
 
@@ -59,34 +86,93 @@ def container_styles(t):
         #modernCard {{
             background-color: {t["surface"]};
             border: 1px solid {t["border"]};
-            border-top: 1px solid {t["card_edge"]};
             border-radius: 10px;
         }}
 
-        #statusBar {{
-            background-color: {t["background_dark"]};
-            border-top: 1px solid {t["surface"]};
-            min-height: 32px;
+        #heroInputBox {{
+            background-color: {t["surface"]};
+            border: 1px solid {t["border"]};
+            border-radius: 10px;
         }}
 
-        #statusBarText {{
-            font-size: {fs["status"]}px;
+        #activityPanel {{
+            background-color: {t["surface"]};
+            border: 1px solid {t["border"]};
+            border-radius: 10px;
+        }}
+
+        #activityTabBar {{
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid {t["border"]};
+        }}
+
+        #downloadRow {{
+            background-color: {t["surface_elevated"]};
+            border: 1px solid {t["border"]};
+            border-radius: 8px;
+        }}
+
+        #downloadRow:hover {{
+            background-color: {t["surface_hover"]};
+            border-color: {t["border_hover"]};
+        }}
+
+        #rowTitle {{
+            font-size: 13px;
             font-weight: 700;
             color: {t["text"]};
             background: transparent;
         }}
 
+        #rowMeta {{
+            font-size: 11.5px;
+            font-weight: 500;
+            color: {t["text_muted"]};
+            background: transparent;
+        }}
+
+        #rowMetaError {{
+            font-size: 11.5px;
+            font-weight: 500;
+            color: {t["danger"]};
+            background: transparent;
+        }}
+
+        #rowBadge {{
+            font-size: 10.5px;
+            font-weight: 700;
+            color: {t["text_soft"]};
+            background-color: {t["surface"]};
+            border: 1px solid {t["border"]};
+            border-radius: 4px;
+            padding: 1px 6px;
+        }}
+
+        #statusBar {{
+            background-color: {t["background_dark"]};
+            border-top: 1px solid {t["border"]};
+            min-height: 30px;
+        }}
+
+        #statusBarText {{
+            font-size: 12px;
+            font-weight: 600;
+            color: {t["text_soft"]};
+            background: transparent;
+        }}
+
         #footerText {{
-            color: {t["text"]};
+            color: {t["text_muted"]};
             font-family: {FontManager.mono_stack()};
-            font-size: {fs["footer"]}px;
+            font-size: 11px;
             background: transparent;
         }}
 
         #detailLabel {{
-            color: {t["text"]};
+            color: {t["text_muted"]};
             font-size: {fs["status"]}px;
-            font-weight: 600;
+            font-weight: 500;
         }}
     """
 
@@ -94,32 +180,46 @@ def container_styles(t):
 def input_styles(t):
     return f"""
         QLineEdit {{
-            background-color: {t["surface_elevated"]};
+            background-color: {t["surface"]};
             border: 1px solid {t["border"]};
-            border-radius: 6px;
-            padding: 10px 12px;
+            border-radius: 8px;
+            padding: 8px 12px;
             color: {t["text"]};
-            font-size: {fs["input"]}px;
+            font-size: 13px;
             font-weight: 500;
             selection-background-color: {t["accent"]};
-            selection-color: {t["background"]};
+            selection-color: {t["text_button"]};
         }}
 
         QLineEdit:focus {{
-            border: 1.5px solid {t["accent"]};
+            border: 1px solid {t["accent"]};
             background-color: {t["surface_focus"]};
         }}
 
         QLineEdit:disabled {{
             color: {t["text_muted"]};
-            background-color: {t["surface"]};
-            border-color: {t["surface_hover"]};
+            background-color: {t["surface_elevated"]};
+            border-color: {t["border"]};
+        }}
+
+        #heroUrlInput {{
+            background: transparent;
+            border: none;
+            padding: 8px 6px;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: {t["text"]};
+        }}
+
+        #heroUrlInput:focus {{
+            background: transparent;
+            border: none;
         }}
 
         #pathDisplay {{
             background-color: {t["surface"]};
             color: {t["text_muted"]};
-            border-color: {t["surface_hover"]};
+            border-color: {t["border"]};
         }}
     """
 
@@ -129,12 +229,12 @@ def button_styles(t):
         #primaryButton {{
             background-color: {t["accent"]};
             border: none;
-            border-radius: 8px;
-            padding: 12px 32px;
+            border-radius: 7px;
+            padding: 0px 20px;
             color: {t["text_button"]};
             font-weight: 700;
-            font-size: {fs["button"]}px;
-            min-width: 110px;
+            font-size: 13.5px;
+            min-width: 84px;
         }}
 
         #primaryButton:hover {{ background-color: {t["accent_hover"]}; }}
@@ -149,127 +249,198 @@ def button_styles(t):
         #secondaryButton {{
             background-color: {t["surface_elevated"]};
             border: 1px solid {t["border"]};
-            border-radius: 6px;
-            padding: 8px 14px;
-            color: {t["text"]};
-            font-size: {fs["secondary_button"]}px;
+            border-radius: 7px;
+            padding: 0px 12px;
+            color: {t["text_secondary"]};
+            font-size: 12.5px;
             font-weight: 600;
         }}
 
         #secondaryButton:hover {{
             background-color: {t["surface_hover"]};
             border-color: {t["border_hover"]};
-            color: {t["accent_hover"]};
+            color: {t["text"]};
         }}
 
-        #themeToggleButton {{
+        #iconButton {{
             background-color: {t["surface_elevated"]};
             border: 1px solid {t["border"]};
-            border-radius: 8px;
+            border-radius: 7px;
             padding: 0px;
-            font-size: 18px;
+            color: {t["text_secondary"]};
+            font-size: 14px;
         }}
 
-        #themeToggleButton:hover {{
+        #iconButton:hover {{
             background-color: {t["surface_hover"]};
             border-color: {t["border_hover"]};
+            color: {t["text"]};
+        }}
+
+        #igPillButton {{
+            background-color: {t["surface_elevated"]};
+            border: 1px solid {t["border"]};
+            border-radius: 7px;
+            padding: 0px 12px;
+            color: {t["text_secondary"]};
+            font-size: 12px;
+            font-weight: 600;
+        }}
+
+        #igPillButton:hover {{
+            background-color: {t["surface_hover"]};
+            border-color: {t["border_hover"]};
+            color: {t["text"]};
+        }}
+
+        #igPillButton[connected="true"] {{
+            border-color: {t["success"]};
+            color: {t["text"]};
+        }}
+
+        #toolbarChip {{
+            background-color: {t["surface"]};
+            border: 1px solid {t["border"]};
+            border-radius: 7px;
+            padding: 0px 10px;
+            color: {t["text_secondary"]};
+            font-size: 12px;
+            font-weight: 600;
+        }}
+
+        #toolbarChip:hover {{
+            background-color: {t["surface_hover"]};
+            border-color: {t["border_hover"]};
+            color: {t["text"]};
+        }}
+
+        #toolbarChip[active="true"] {{
+            background-color: {t["surface_focus"]};
+            border-color: {t["accent"]};
+            color: {t["text"]};
+        }}
+
+        #toolbarChip:disabled {{
+            color: {t["text_muted"]};
+            background-color: {t["surface_elevated"]};
+        }}
+
+        #rowIconButton {{
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 0px;
+            color: {t["text_muted"]};
+            font-size: 14px;
+            font-weight: 700;
+        }}
+
+        #rowIconButton:hover {{
+            background-color: {t["surface"]};
+            border-color: {t["border_hover"]};
+            color: {t["text"]};
+        }}
+
+        #rowDangerIconButton {{
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 6px;
+            padding: 0px;
+            color: {t["text_muted"]};
+            font-size: 12px;
+            font-weight: 700;
+        }}
+
+        #rowDangerIconButton:hover {{
+            background-color: rgba(240, 82, 106, 0.14);
+            border-color: {t["danger"]};
+            color: {t["danger"]};
+        }}
+
+        QPushButton#activityTab {{
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 10px 4px 8px 4px;
+            color: {t["text_muted"]};
+            font-size: 12.5px;
+            font-weight: 600;
+        }}
+
+        QPushButton#activityTab:hover {{
+            color: {t["text_secondary"]};
+        }}
+
+        QPushButton#activityTab[active="true"] {{
+            color: {t["text"]};
+            border-bottom: 2px solid {t["accent"]};
         }}
 
         #dangerButton {{
             background-color: {t["surface_elevated"]};
-            border: 1.5px solid {t["danger"]};
-            border-radius: 8px;
-            padding: 12px 28px;
+            border: 1px solid {t["danger"]};
+            border-radius: 7px;
+            padding: 0px 14px;
             color: {t["danger"]};
             font-weight: 700;
-            font-size: {fs["button"]}px;
-            min-width: 100px;
+            font-size: 12.5px;
         }}
 
-        #dangerButton:hover {{ background-color: rgba(255, 77, 109, 0.10); }}
-
-        #dangerButton:disabled {{
-            background-color: {t["surface"]};
-            color: {t["text_muted"]};
-            border-color: {t["border"]};
-        }}
+        #dangerButton:hover {{ background-color: rgba(240, 82, 106, 0.12); }}
 
         #linkButton {{
             background: transparent;
             border: none;
-            color: {t["accent"]};
-            font-size: {fs["status"]}px;
+            color: {t["text_muted"]};
+            font-size: 12px;
             font-weight: 600;
             padding: 4px 8px;
-            text-decoration: underline;
         }}
 
-        #linkButton:hover {{ color: {t["accent_hover"]}; }}
+        #linkButton:hover {{ color: {t["text"]}; }}
     """
 
 
 def control_styles(t):
     return f"""
         #segmentControl {{
-            background-color: {t["surface_elevated"]};
+            background-color: {t["surface"]};
             border: 1px solid {t["border"]};
-            border-radius: 8px;
+            border-radius: 7px;
         }}
 
         #segmentControl QPushButton {{
             background-color: transparent;
             border: none;
-            border-radius: 6px;
-            padding: 8px 18px;
-            color: {t["text"]};
-            font-size: {fs["segment"]}px;
-            font-weight: 700;
-            min-width: 80px;
+            border-radius: 5px;
+            padding: 4px 12px;
+            color: {t["text_muted"]};
+            font-size: 12px;
+            font-weight: 600;
+            min-width: 56px;
         }}
 
         #segmentControl QPushButton:hover {{
-            color: {t["text"]};
+            color: {t["text_secondary"]};
             background-color: {t["surface_hover"]};
         }}
 
         #segmentControl QPushButton[active="true"] {{
-            background-color: {t["accent"]};
-            color: {t["text_button"]};
+            background-color: {t["surface_elevated"]};
+            color: {t["text"]};
             font-weight: 700;
         }}
 
-        QCheckBox {{
-            color: {t["text"]};
-            spacing: 8px;
-            font-weight: 600;
-        }}
-
-        QCheckBox::indicator {{
-            width: 17px;
-            height: 17px;
-            border-radius: 4px;
-            border: 1.5px solid {t["border_hover"]};
-            background: {t["surface_elevated"]};
-        }}
-
-        QCheckBox::indicator:hover {{ border-color: {t["accent"]}; }}
-
-        QCheckBox::indicator:checked {{
-            background-color: {t["accent"]};
-            border-color: {t["accent"]};
-        }}
-
         QProgressBar {{
-            background-color: {t["surface_hover"]};
+            background-color: {t["border"]};
             border: none;
-            border-radius: 4px;
-            height: 6px;
+            border-radius: 2px;
+            height: 4px;
         }}
 
         QProgressBar::chunk {{
-            background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-                stop:0 {t["accent_pressed"]}, stop:1 {t["accent"]});
-            border-radius: 4px;
+            background-color: {t["accent"]};
+            border-radius: 2px;
         }}
     """
 

@@ -1,17 +1,12 @@
-from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QLabel, QLineEdit, QPushButton, QHBoxLayout
-from PySide6.QtCore import Qt, QSize, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPalette
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton
 
 
 class ModernCard(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("modernCard")
-        shadow = QGraphicsDropShadowEffect()
-        shadow.setBlurRadius(18)
-        shadow.setColor(QColor(0, 0, 0, 80))
-        shadow.setOffset(0, 3)
-        self.setGraphicsEffect(shadow)
 
 
 class HeaderLabel(QLabel):
@@ -28,26 +23,27 @@ class ModernButton(QPushButton):
 
         if btn_type == "primary":
             self.setObjectName("primaryButton")
-            self.setFixedHeight(48)
-            self.setMinimumWidth(150)
-            glow = QGraphicsDropShadowEffect()
-            glow.setBlurRadius(28)
-            glow.setColor(QColor(18, 200, 232, 90))
-            glow.setOffset(0, 0)
-            self.setGraphicsEffect(glow)
+            self.setFixedHeight(42)
+            self.setMinimumWidth(96)
         elif btn_type == "danger":
             self.setObjectName("dangerButton")
-            self.setFixedHeight(48)
-            self.setMinimumWidth(150)
+            self.setFixedHeight(36)
+            self.setMinimumWidth(80)
         elif btn_type == "secondary":
             self.setObjectName("secondaryButton")
-            self.setMinimumHeight(38)
+            self.setFixedHeight(34)
+        elif btn_type == "icon":
+            self.setObjectName("iconButton")
+            self.setFixedSize(32, 32)
+        elif btn_type == "chip":
+            self.setObjectName("toolbarChip")
+            self.setFixedHeight(32)
         elif btn_type == "link":
             self.setObjectName("linkButton")
 
         if icon and not icon.isNull():
             self.setIcon(icon)
-            self.setIconSize(QSize(17, 17))
+            self.setIconSize(QSize(15, 15))
 
         if handler:
             self.clicked.connect(handler)
@@ -58,7 +54,7 @@ class ModernInput(QLineEdit):
         super().__init__()
         self.setPlaceholderText(placeholder)
         palette = self.palette()
-        palette.setColor(QPalette.PlaceholderText, QColor("#D7E6FA"))
+        palette.setColor(QPalette.PlaceholderText, QColor("#8591A6"))
         self.setPalette(palette)
         if read_only:
             self.setReadOnly(True)
