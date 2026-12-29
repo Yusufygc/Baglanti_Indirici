@@ -64,12 +64,15 @@ def sha256_of(path: Path) -> str:
 
 
 def _find_ffmpeg_binary(root: Path) -> Path | None:
+    min_real_bytes = 5_000_000
     local = root / "ffmpeg.exe"
-    if local.is_file():
+    if local.is_file() and local.stat().st_size >= min_real_bytes:
         return local
     found = shutil.which("ffmpeg")
     if found:
-        return Path(found)
+        candidate = Path(found)
+        if candidate.is_file() and candidate.stat().st_size >= min_real_bytes:
+            return candidate
     return None
 
 

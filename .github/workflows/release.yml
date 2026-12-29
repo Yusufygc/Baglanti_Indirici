@@ -37,8 +37,17 @@ jobs:
 
       - name: FFmpeg
         run: |
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+          if (-not (Test-Path "ffmpeg.exe")) {
             choco install ffmpeg -y --no-progress
+            $real = Get-ChildItem "C:\ProgramData\chocolatey\lib\ffmpeg" -Recurse -Filter "ffmpeg.exe" -ErrorAction SilentlyContinue |
+              Sort-Object Length -Descending |
+              Select-Object -First 1
+            if (-not $real -or $real.Length -lt 50MB) {
+              Write-Error "Gercek ffmpeg.exe bulunamadi (bulunan: $($real.FullName), boyut: $($real.Length))"
+              exit 1
+            }
+            Copy-Item $real.FullName "ffmpeg.exe" -Force
+            Write-Host "Gercek ffmpeg.exe kopyalandi: $($real.FullName) ($([math]::Round($real.Length / 1MB, 1)) MB)"
           }
 
       - name: Inno Setup

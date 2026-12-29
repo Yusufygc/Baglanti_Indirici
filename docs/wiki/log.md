@@ -2,6 +2,11 @@
 
 Kronolojik kayıt, en yeni en üstte. Format: `## [YYYY-AA-GG] [İŞLEM_TİPİ] | Kısa Açıklama`
 
+## [2026-12-30] FIX | v1.1.1 release is akisinda gercek ffmpeg.exe paketleme
+
+- **Kok neden:** `v1.1.0` CI yayininda `choco install ffmpeg` gercek binary'yi `C:\ProgramData\chocolatey\lib\ffmpeg` altina kurup `PATH`'e sadece ~383 KB'lik Chocolatey shim'ini ekledigi icin `build_exe.py` shim exe'yi paketlemisti (kurulum dosyasi 37.5 MB).
+- **Cozum:** `.github/workflows/release.yml` icinde `C:\ProgramData\chocolatey\lib\ffmpeg` altindaki en buyuk `ffmpeg.exe` (`> 50 MB` kontrolu ile) proje kokune kopyalaniyor. `build_exe.py::_find_ffmpeg_binary` de `< 5 MB` shim dosyalarini reddediyor.
+
 ## [2026-12-30] UI | Karbon-Zumrut tema, tikla-ac bubble, merkezi 2x HiDPI SVG ikonlar ve QThread fix
 
 - **QThread GC cokmesi duzeltildi:** `main.py::_schedule_app_update_check` icindeki `QTimer.singleShot` closure'i 3. saniyede GC edilip `AppUpdateCheckWorker` calisirken yok ediliyordu (`QThread: Destroyed while thread is still running`). Timer ve worker referanslari `window` uzerine tasindi; `closeEvent` ve `controller.shutdown()` takili ag denetim thread'ini `wait` + `terminate` ile guvenle kapatiyor.
