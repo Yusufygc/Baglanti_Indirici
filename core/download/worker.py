@@ -2,7 +2,6 @@ from PySide6.QtCore import QObject, QThread, Signal
 
 from core.domain import DownloadOptions
 from core.logger import get_logger
-from core.platform.service import PlatformService
 
 from .errors import DownloadError
 from .service import CancelledDownload, DownloadEvents, DownloadRequest, DownloadService
@@ -10,64 +9,9 @@ from .service import CancelledDownload, DownloadEvents, DownloadRequest, Downloa
 logger = get_logger("download_worker")
 
 
-class WorkerSignals(QObject):
-    platform_detected = Signal(str)
-    folder_prepared = Signal(str)
-    started = Signal(str)
-    progress = Signal(int, str)
-    finished = Signal()
-    cancelled = Signal()
-    error = Signal(str)
-
-
 class QueueWorkerSignals(QObject):
     job_updated = Signal(object)
     queue_idle = Signal()
-
-
-class DownloadWorker(QThread):
-    def __init__(self, url, download_dir, mode="video", filename=None, is_playlist=False):
-        super().__init__()
-        self.request = DownloadRequest(
-            url=PlatformService.normalize_url(url),
-            download_dir=download_dir,
-            mode=mode,
-            filename=filename,
-            is_playlist=is_playlist,
-        )
-        self.signals = WorkerSignals()
-        self._is_cancelled = False
-        self._service = DownloadService()
-
-    def cancel(self):
-        self._is_cancelled = True
-        self._service.cancel()
-
-    def run(self):
-        try:
-            self._service.run(
-                self.request,
-                DownloadEvents(
-                    platform_detected=self.signals.platform_detected.emit,
-                    folder_prepared=self.signals.folder_prepared.emit,
-                    started=self.signals.started.emit,
-                    progress=self.signals.progress.emit,
-                ),
-                is_cancelled=lambda: self._is_cancelled,
-            )
-
-            if self._is_cancelled:
-                self.signals.cancelled.emit()
-            else:
-                self.signals.finished.emit()
-        except CancelledDownload:
-            self.signals.cancelled.emit()
-        except KeyboardInterrupt:
-            self.signals.cancelled.emit()
-        except DownloadError as exc:
-            self.signals.error.emit(f"Indirme hatasi: {exc}")
-        except Exception as exc:
-            self.signals.error.emit(f"Beklenmeyen hata: {exc}")
 
 
 class DownloadQueueWorker(QThread):
@@ -77,12 +21,13 @@ class DownloadQueueWorker(QThread):
         self.download_service_factory = download_service_factory
         self.signals = QueueWorkerSignals()
         self._active_service = None
+        self._active_job_id: str | None = None
 
     def cancel_job(self, job_id: str):
         job = self.queue_service.cancel(job_id)
         if job:
             self.signals.job_updated.emit(job)
-        if self._active_service:
+        if self._active_service and self._active_job_id == job_id:
             self._active_service.cancel()
 
     def run(self):
@@ -95,6 +40,7 @@ class DownloadQueueWorker(QThread):
             output_path = {"value": None}
             service = self.download_service_factory()
             self._active_service = service
+            self._active_job_id = job.id
 
             try:
                 service.run(
@@ -152,6 +98,7 @@ class DownloadQueueWorker(QThread):
                     self.signals.job_updated.emit(updated)
             finally:
                 self._active_service = None
+                self._active_job_id = None
 
         self.signals.queue_idle.emit()
 

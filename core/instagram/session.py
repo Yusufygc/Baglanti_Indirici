@@ -13,8 +13,6 @@ import os
 import shutil
 from pathlib import Path
 
-_IG_COOKIE_DOMAINS = ("instagram.com", ".instagram.com")
-
 # Login duvarı mesajı — tek kaynak. Hem core/download/yt_dlp_client.py
 # (_friendly_error) hem ui/window/controller.py (otomatik yönlendirme) kullanır.
 INSTAGRAM_LOGIN_REQUIRED_MSG = (
@@ -73,8 +71,9 @@ def cdp_cookies_to_netscape(cdp_cookies) -> list[tuple]:
     """
     result: list[tuple] = []
     for c in cdp_cookies:
-        domain = str(c.get("domain", ""))
-        if not any(domain.endswith(d) or domain == d.lstrip(".") for d in _IG_COOKIE_DOMAINS):
+        domain = str(c.get("domain", "")).strip()
+        host = domain.lstrip(".").lower()
+        if host != "instagram.com" and not host.endswith(".instagram.com"):
             continue
         expires = c.get("expires", 0)
         expiry = int(expires) if isinstance(expires, (int, float)) and expires and expires > 0 else 0

@@ -36,9 +36,6 @@ class DownloadOptions:
     mode: str = DownloadMode.VIDEO.value
     filename: str | None = None
     is_playlist: bool = False
-    quality: str = "best"
-    audio_bitrate: str = "192"
-    subtitles: bool = False
 
 
 @dataclass(frozen=True)
@@ -73,8 +70,10 @@ class PlatformProfile:
     format_policy: FormatPolicy | None = None
 
     def matches(self, domain: str) -> bool:
-        lowered = domain.lower()
-        return any(pattern in lowered for pattern in self.domains)
+        host = (domain or "").lower().split(":", 1)[0].strip(".")
+        if not host:
+            return False
+        return any(host == pattern or host.endswith(f".{pattern}") for pattern in self.domains)
 
     def format_options(self, mode: str) -> dict:
         if self.format_policy:

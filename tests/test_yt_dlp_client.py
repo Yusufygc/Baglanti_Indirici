@@ -59,6 +59,21 @@ def test_unrelated_error_passes_through_unchanged(monkeypatch):
     assert "HTTP Error 404" in str(excinfo.value)
 
 
+def test_non_instagram_login_required_is_not_mapped_to_instagram(monkeypatch):
+    raw = yt_dlp.utils.DownloadError(
+        "ERROR: [youtube] abc: Requested content is not available; login required."
+    )
+    _patch_youtubedl(monkeypatch, raw)
+
+    client = YtDlpClient()
+    with pytest.raises(DownloadError) as excinfo:
+        client.download("https://www.youtube.com/watch?v=abc", {})
+
+    message = str(excinfo.value)
+    assert "Instagram" not in message
+    assert "login required" in message.lower()
+
+
 def _build(platform):
     request = DownloadRequest(
         url="https://x/y", download_dir="/tmp", platform=platform

@@ -48,3 +48,31 @@ def test_queue_service_retries_from_history(tmp_path):
     assert retried.id != job.id
     assert retried.status == JobStatus.QUEUED
     assert queue.next_job().id == retried.id
+
+
+def test_queue_service_skips_persist_on_progress_and_persists_on_complete(tmp_path):
+    class _CountingRepo:
+        def __init__(self):
+            self.writes = 0
+            self.items = {}
+
+        def add_or_update(self, job):
+            self.writes += 1
+            self.items[job.id] = job
+
+        def delete(self, job_id):
+            self.items.pop(job_id, None)
+
+    repo = _CountingRepo()
+    queue = DownloadQueueService(repo)
+    job = queue.enqueue("https://example.com/1", DownloadOptions(download_dir=str(tmp_path)))
+    queue.next_job()
+    writes_before_progress = repo.writes
+
+    queue.mark_progress(job.id, 10, "Indiriliyor")
+    queue.mark_progress(job.id, 50, "Indiriliyor")
+    queue.mark_message(job.id, "Isleniyor")
+    assert repo.writes == writes_before_progress
+
+    queue.mark_completed(job.id, str(tmp_path))
+    assert repo.writes == writes_before_progress + 1

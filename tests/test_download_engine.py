@@ -122,3 +122,29 @@ def test_download_engine_removes_partial_file_on_cancel(tmp_path):
         )
 
     assert not part_file.exists()
+
+
+def test_output_template_sanitizes_filename_and_escapes_percent(tmp_path):
+    request = DownloadRequest(
+        url="https://site.test/video",
+        download_dir=str(tmp_path),
+        mode="video",
+        filename="../evil:name?%(title)s",
+    )
+    template = DownloadEngine._output_template(request, str(tmp_path))
+
+    assert ".." not in template
+    assert ":name" not in template
+    assert "?" not in template
+    assert "%%(title)s" in template
+    assert template.endswith("_video.%(ext)s")
+
+    empty_request = DownloadRequest(
+        url="https://site.test/video",
+        download_dir=str(tmp_path),
+        mode="video",
+        filename="...///",
+    )
+    assert DownloadEngine._output_template(empty_request, str(tmp_path)).endswith(
+        "%(title)s_video.%(ext)s"
+    )

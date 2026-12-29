@@ -1,4 +1,5 @@
 import html
+import http.client
 import re
 import urllib.error
 import urllib.parse
@@ -85,6 +86,8 @@ class MediaCandidateParser:
 
 class HtmlFetcher:
     def fetch(self, url: str, referer: str) -> str | None:
+        if urllib.parse.urlparse(url).scheme.lower() not in ("http", "https"):
+            return None
         request = urllib.request.Request(
             url,
             headers={
@@ -104,7 +107,14 @@ class HtmlFetcher:
                 raw = response.read(2_000_000)
                 charset = response.headers.get_content_charset() or "utf-8"
                 return raw.decode(charset, errors="replace")
-        except (urllib.error.URLError, TimeoutError, ValueError):
+        except (
+            urllib.error.URLError,
+            http.client.HTTPException,
+            TimeoutError,
+            ValueError,
+            LookupError,
+            OSError,
+        ):
             return None
 
 

@@ -82,6 +82,14 @@ class MainWindowController:
     def clear_worker(self):
         self.worker = None
 
+    def shutdown(self, wait_ms: int = 3000) -> None:
+        self.queue_service.pause_queue()
+        for job in list(self.queue_service.active_jobs()):
+            self.cancel_download(job.id)
+        for worker in (self.worker, self._update_check_worker, self._update_install_worker):
+            if worker and worker.isRunning():
+                worker.wait(wait_ms)
+
     def _ensure_worker(self):
         if self.is_running():
             return

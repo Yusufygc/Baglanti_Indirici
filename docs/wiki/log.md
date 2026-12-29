@@ -2,6 +2,18 @@
 
 Kronolojik kayıt, en yeni en üstte. Format: `## [YYYY-AA-GG] [İŞLEM_TİPİ] | Kısa Açıklama`
 
+## [2026-12-30] FIX | Kapsamli kod incelemesi bulgulari duzeltildi
+
+Tum proje katmanlarinda yapilan kod incelemesi sonucunda 15 bulgu duzeltildi ve olu kod temizlendi:
+
+1. **Platform ve Instagram eslesme hatalari (kok neden: alt-dize ve platformsuz hata kontrolu):** `PlatformProfile.matches` artik portu ayirip tam/alt-domain eslesmesi yapiyor (`dropbox.com`, `yandex.com`, `evilinstagram.com` artik yanlis siniflandirilmiyor). `cdp_cookies_to_netscape` ayni kati domain filtresini kullaniyor. `YtDlpClient._friendly_error` Instagram login mesajini yalnizca `[instagram]` veya `instagram.com` URL'lerinde donduruyor — diger platformlarin login hatalari artik mevcut Instagram oturumunu silmiyor.
+2. **Kuyruk ve SQLite kararliligi:** `MainWindow.upsert_queue_job` / `render_queue` artik aktif is ID'leri degismediginde satirlari yikip yeniden kurmuyor; `queue_rows` uzerinden yalnizca etiket metni guncelleniyor (iptal tiklamasi yutulmuyor). `DownloadQueueService.mark_progress` ve `mark_message` `persist=False` ile diske senkron yazmiyor. `HistoryRepository` tum baglantilari `contextlib.closing` + `timeout=5.0` ile kapatiyor ve `_job_from_row` eski `options_json` alanlarini filtreliyor.
+3. **Kapanis ve iptal guvenligi:** `MainWindow.closeEvent` ve `MainWindowController.shutdown()` eklendi; pencere kapanirken aktif isler iptal edilip worker thread'leri bekleniyor. `DownloadQueueWorker.cancel_job` yalnizca `_active_job_id == job_id` ise aktif servisi iptal ediyor.
+4. **Girdi ve hata korumasi:** `DownloadEngine._sanitize_filename` yol ayraclarini, Windows yasak karakterlerini, kontrol karakterlerini, `..` ve `%` karakterlerini temizliyor (yalnizca nokta/alt-cizgi kalirsa varsayilan `%(title)s` sablonuna dusuyor). `HtmlFetcher.fetch` yalnizca `http`/`https` semalarini kabul edip `HTTPException`, `LookupError` ve `OSError` yakaliyor. `core/settings.py` `get_user_data_dir()` kullaniyor, bozuk/dict olmayan JSON'da cokmuyor ve diger anahtarlari koruyor. `YtDlpUpdater._download_wheel` `Content-Length` donusumunu ve `HTTPException`'i guvenle yakaliyor.
+5. **Konfigurasyon, logger, UI ve olu kod temizligi:** `pyproject.toml` `PyQt5` -> `PySide6>=6.8,<6.9` olarak guncellendi. `build_pyinstaller.bat` `.venv` icindeki `python`/`pyinstaller`'i tercih ediyor. `core/logger.py` gelistirme ortaminda `sys.__excepthook__` cagiriyor ve `enable_native_crash_dump()` idempotent oldu. `_apply_dark_title_bar` tema degisimine duyarli yapildi. Olu `DownloadWorker`/`WorkerSignals`, `core/utils.py`, `ui/window/view_state.py`, `get_log_span`, `_PLATFORM_COLORS`, kullanilmayan `DownloadOptions` alanlari (`quality`, `audio_bitrate`, `subtitles`) ve `MainWindow` olu slotlari/widget'lari temizlendi.
+
+12 yeni birim testi eklendi (`tests/test_settings.py` dahil). 74/74 test gecti.
+
 ## [2026-07-05] FIX | Kompakt bubble: tamamlanma geri bildirimi yanlis sinyale bagliydi, yesil/kirmizi cember yapildi
 
 Onceki FIX'te eklenen "indirme tamamlaninca tik" ozelligi **hic calismiyordu**: `MainWindow.handle_finished`'a baglanmisti ama bu metod **hicbir yerde `.connect()` edilmiyor** — olu kod. Gercek tamamlanma akisi `MainWindowController._on_job_updated(job)` (`job.status` kontrolu ile `self.view.set_status(...)` cagirir), tamamen farkli bir yol. Kok neden: mimari yanlis anlasilmis, yanlis metoda kanca atilmis.

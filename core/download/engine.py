@@ -1,5 +1,6 @@
 import glob
 import os
+import re
 from dataclasses import replace
 
 from core.platform.service import PlatformService
@@ -142,6 +143,17 @@ class DownloadEngine:
         return target_path
 
     @staticmethod
+    def _sanitize_filename(name: str) -> str:
+        # Yol ayraclarini, Windows yasak karakterlerini ve kontrol karakterlerini temizle.
+        cleaned = name.replace("..", "_")
+        cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", cleaned)
+        cleaned = " ".join(cleaned.split()).strip(" .")
+        if not cleaned.strip("_."):
+            return ""
+        # yt-dlp outtmpl icinde '%' karakteri format alani olarak yorumlanmasin.
+        return cleaned.replace("%", "%%")
+
+    @staticmethod
     def _output_template(request, target_dir):
         suffix = "video" if request.mode == "video" else "audio"
         extension = "%(ext)s"
@@ -153,7 +165,9 @@ class DownloadEngine:
                 f"%(playlist_index)02d - %(title)s_{suffix}.{extension}",
             )
         if request.filename:
-            return os.path.join(target_dir, f"{request.filename}_{suffix}.{extension}")
+            safe_name = DownloadEngine._sanitize_filename(request.filename)
+            if safe_name:
+                return os.path.join(target_dir, f"{safe_name}_{suffix}.{extension}")
         return os.path.join(target_dir, f"%(title)s_{suffix}.{extension}")
 
     @staticmethod

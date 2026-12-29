@@ -13,27 +13,12 @@ from ui.widgets.components import ModernCard, HeaderLabel, ModernButton, ModernI
 from ui.window.controller import MainWindowController
 from ui.window.compact_bubble import CompactBubble
 from ui.assets.icons import IconManager
-from ui.window.view_state import DownloadViewState
-from core.utils import PlatformHelper
 from core.domain import JobStatus
+from core.platform.registry import default_registry
+from core.platform.service import PlatformService
 from core.settings import load_theme, save_theme
 
 _THEME_TOGGLE_ICON = {"dark": "☀", "light": "🌙"}
-
-
-# Platform adı → vurgu rengi (hex)
-_PLATFORM_COLORS: dict[str, str] = {
-    'YouTube':    '#FF4444',
-    'TikTok':     '#69C9D0',
-    'Instagram':  '#E1306C',
-    'Twitter':    '#1D9BF0',
-    'X (Twitter)': '#1D9BF0',
-    'Facebook':   '#1877F2',
-    'Twitch':     '#9146FF',
-    'SoundCloud': '#FF5500',
-    'Pinterest':  '#E60023',
-    'Web':        '#8B91A7',
-}
 
 
 class MainWindow(QWidget):
@@ -46,8 +31,8 @@ class MainWindow(QWidget):
 
         self.download_dir = os.path.join(os.path.expanduser('~'), 'Downloads')
         self.controller = MainWindowController(self)
-        self.queue_rows = {}
-        self.history_rows = {}
+        self.queue_rows: dict[str, tuple[QFrame, QLabel]] = {}
+        self._queue_row_ids: list[str] = []
         self._theme_name = load_theme()
         self._compact_bubble: CompactBubble | None = None
 
@@ -60,13 +45,19 @@ class MainWindow(QWidget):
         super().showEvent(event)
         self._apply_dark_title_bar()
 
+    def closeEvent(self, event):
+        if self._compact_bubble is not None:
+            self._compact_bubble.close()
+        self.controller.shutdown()
+        super().closeEvent(event)
+
     def _apply_dark_title_bar(self) -> None:
         if not sys.platform.startswith("win"):
             return
         try:
             import ctypes
             hwnd = int(self.winId())
-            value = ctypes.c_int(1)
+            value = ctypes.c_int(1 if self._theme_name == "dark" else 0)
             for attribute in (20, 19):
                 result = ctypes.windll.dwmapi.DwmSetWindowAttribute(
                     hwnd,
@@ -206,6 +197,8 @@ class MainWindow(QWidget):
         self.setStyleSheet(StyleManager.get_main_stylesheet(self._theme_name))
         self.btn_theme_toggle.setText(_THEME_TOGGLE_ICON[self._theme_name])
         self._refresh_input_placeholders()
+        if self.isVisible():
+            self._apply_dark_title_bar()
         if self._compact_bubble is not None:
             self._compact_bubble.apply_theme(self._theme_name)
 
@@ -367,13 +360,8 @@ class MainWindow(QWidget):
                                          icon=IconManager.get('download'))
         self.btn_download.setEnabled(False)  # URL boşken disabled
 
-        self.btn_cancel = ModernButton("İptal", "danger", self._cancel_download,
-                                       icon=IconManager.get('cancel'))
-        self.btn_cancel.hide()
-
         layout.addStretch()
         layout.addWidget(self.btn_download)
-        layout.addWidget(self.btn_cancel)
         layout.addStretch()
         return layout
 
@@ -410,23 +398,6 @@ class MainWindow(QWidget):
         self.lbl_details.setAlignment(Qt.AlignCenter)
         self.lbl_details.setWordWrap(True)
         layout.addWidget(self.lbl_details)
-
-        self.success_actions = QWidget()
-        success_layout = QHBoxLayout(self.success_actions)
-        success_layout.setContentsMargins(0, 8, 0, 0)
-        success_layout.setSpacing(10)
-
-        self.btn_show_folder = ModernButton("Klasörde Göster", "primary", self._open_directory,
-                                            icon=IconManager.get('folder_open'))
-        self.btn_new_download = ModernButton("Yeni İndirme", "secondary", self._prepare_new_download)
-
-        success_layout.addStretch()
-        success_layout.addWidget(self.btn_show_folder)
-        success_layout.addWidget(self.btn_new_download)
-        success_layout.addStretch()
-
-        self.success_actions.hide()
-        layout.addWidget(self.success_actions)
 
         container.hide()
         return container
@@ -534,7 +505,7 @@ class MainWindow(QWidget):
     # ------------------------------------------------------------------ #
 
     def _detect_platform(self, url: str) -> str:
-        platform = PlatformHelper.get_platform_name(url)
+        platform = PlatformService.detect(url)
         if platform in ("Bilinmeyen", "GecersizURL"):
             return ""
         return platform
@@ -543,7 +514,7 @@ class MainWindow(QWidget):
         if not platform:
             self.platform_badge.hide()
             return
-        color = _PLATFORM_COLORS.get(platform, '#8B91A7')
+        color = default_registry.color_for(platform)
         c = QColor(color)
         bg  = f"rgba({c.red()},{c.green()},{c.blue()},38)"
         bdr = f"rgba({c.red()},{c.green()},{c.blue()},90)"
@@ -559,16 +530,34 @@ class MainWindow(QWidget):
     # ------------------------------------------------------------------ #
 
     def render_queue(self, jobs) -> None:
-        self._clear_layout(self.queue_list_layout)
         active_jobs = [job for job in jobs if job.status in (JobStatus.QUEUED, JobStatus.RUNNING)]
+        active_ids = [job.id for job in active_jobs]
+
+        if active_ids and active_ids == self._queue_row_ids:
+            for job in active_jobs:
+                row_entry = self.queue_rows.get(job.id)
+                if row_entry:
+                    row_entry[1].setText(self._job_summary(job))
+            return
+
+        self._clear_layout(self.queue_list_layout)
+        self.queue_rows.clear()
+        self._queue_row_ids = active_ids
         if not active_jobs:
             self.queue_list_layout.addWidget(self._empty_label("Kuyrukta is yok."))
             return
         for job in active_jobs:
-            self.queue_list_layout.addWidget(self._queue_row(job))
+            row, text_label = self._queue_row(job)
+            self.queue_rows[job.id] = (row, text_label)
+            self.queue_list_layout.addWidget(row)
 
     def upsert_queue_job(self, job) -> None:
-        self.render_queue(self.controller.queue_service.active_jobs())
+        row_entry = self.queue_rows.get(job.id)
+        if row_entry and job.status in (JobStatus.QUEUED, JobStatus.RUNNING):
+            row_entry[1].setText(self._job_summary(job))
+        else:
+            self.render_queue(self.controller.queue_service.active_jobs())
+
         if job.status == JobStatus.RUNNING:
             self.progress_container.show()
             self.progress_bar.setValue(job.progress_percent)
@@ -591,7 +580,7 @@ class MainWindow(QWidget):
         for job in completed_jobs:
             self.history_list_layout.addWidget(self._history_row(job))
 
-    def _queue_row(self, job) -> QFrame:
+    def _queue_row(self, job) -> tuple[QFrame, QLabel]:
         row = QFrame()
         row.setObjectName("statusBar")
         layout = QHBoxLayout(row)
@@ -607,7 +596,7 @@ class MainWindow(QWidget):
             btn_cancel = ModernButton("Iptal", "danger", lambda _, job_id=job.id: self.controller.cancel_download(job_id))
             layout.addWidget(btn_cancel)
 
-        return row
+        return row, text
 
     def _history_row(self, job) -> QFrame:
         row = QFrame()
@@ -734,10 +723,6 @@ class MainWindow(QWidget):
             self.download_dir = new_dir
             self.path_input.setText(self._display_download_dir())
 
-    def _open_directory(self) -> None:
-        if os.path.exists(self.download_dir):
-            QDesktopServices.openUrl(QUrl.fromLocalFile(self.download_dir))
-
     def _open_path(self, path: str) -> None:
         if path and os.path.exists(path):
             QDesktopServices.openUrl(QUrl.fromLocalFile(path))
@@ -782,48 +767,6 @@ class MainWindow(QWidget):
         self.url_input.clear()
         self._set_ready(False)
 
-    def _cancel_download(self) -> None:
-        active_jobs = self.controller.queue_service.active_jobs()
-        if active_jobs:
-            self.controller.cancel_download(active_jobs[0].id)
-
-    # -- Sinyal alıcılar ----------------------------------------------- #
-
-    @Slot(int, str)
-    def update_progress(self, percent: int, status_msg: str) -> None:
-        self.progress_bar.setValue(percent)
-        self.lbl_percent.setText(f"{percent}%")
-        self.lbl_details.setText(status_msg)
-
-    @Slot()
-    def handle_finished(self) -> None:
-        self.progress_bar.setValue(100)
-        self.lbl_percent.setText("100%")
-        self.lbl_progress_title.setText("Tamamlandı")
-        self.lbl_details.setText("Dosya başarıyla kaydedildi.")
-        self.success_actions.show()
-        self.set_status("✓  İndirme tamamlandı", error=False)
-        self._set_success()
-
-    @Slot()
-    def handle_cancelled(self) -> None:
-        self.lbl_progress_title.setText("İptal Edildi")
-        self.lbl_percent.setText("")
-        self.lbl_details.setText("İşlem kullanıcı tarafından durduruldu.")
-        self.set_status("İndirme iptal edildi.", error=True)
-        self._render_state(DownloadViewState.CANCELLED)
-        self._reset_controls()
-
-    @Slot(str)
-    def handle_error(self, msg: str) -> None:
-        self.progress_container.show()
-        self.lbl_progress_title.setText("Hata")
-        self.lbl_percent.setText("")
-        self.lbl_details.setText(msg)
-        self.set_status(f"⚠  {msg}", error=True)
-        self._render_state(DownloadViewState.ERROR)
-        self._reset_controls()
-
     # -- Yardımcılar --------------------------------------------------- #
 
     def set_status(self, text: str, error: bool = False) -> None:
@@ -839,50 +782,4 @@ class MainWindow(QWidget):
         )
 
     def _set_ready(self, ready: bool) -> None:
-        self._render_state(DownloadViewState.READY if ready else DownloadViewState.IDLE)
         self.btn_download.setEnabled(ready)
-
-    def _is_url_ready(self) -> bool:
-        return bool(self._detect_platform(self.url_input.text().strip()))
-
-    def _set_downloading(self) -> None:
-        self._render_state(DownloadViewState.DOWNLOADING)
-
-    def _set_success(self) -> None:
-        self._render_state(DownloadViewState.SUCCESS)
-
-    def _prepare_new_download(self) -> None:
-        self.progress_container.hide()
-        self.success_actions.hide()
-        self.progress_bar.setValue(0)
-        self.lbl_percent.setText("")
-        self.lbl_details.setText("")
-        self._set_ready(self._is_url_ready())
-        self.set_status("Hazır")
-
-    def _reset_controls(self) -> None:
-        self._set_ready(self._is_url_ready())
-
-    def _render_state(self, state: DownloadViewState) -> None:
-        if state == DownloadViewState.DOWNLOADING:
-            self.btn_download.setText("Kuyruga Ekle")
-            self.btn_download.setEnabled(False)
-            self.btn_download.show()
-            self.btn_cancel.setText("İptal")
-            self.btn_cancel.setEnabled(True)
-            self.btn_cancel.show()
-            self.success_actions.hide()
-            return
-
-        if state == DownloadViewState.SUCCESS:
-            self.btn_download.setText("Kuyruga Ekle")
-            self.btn_download.hide()
-            self.btn_cancel.hide()
-            self.success_actions.show()
-            return
-
-        self.btn_download.setText("Kuyruga Ekle")
-        self.btn_download.show()
-        self.btn_cancel.setText("İptal")
-        self.btn_cancel.hide()
-        self.success_actions.hide()

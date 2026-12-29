@@ -55,6 +55,8 @@ def test_cdp_cookies_to_netscape_filters_and_maps():
          "expires": -1, "secure": True, "httpOnly": False},  # session cookie -> expiry 0
         {"name": "other", "value": "x", "domain": ".example.com", "path": "/",
          "expires": 0, "secure": False, "httpOnly": False},  # instagram degil -> atlanir
+        {"name": "sessionid", "value": "evil", "domain": "evilinstagram.com", "path": "/",
+         "expires": 0, "secure": True, "httpOnly": True},  # substring tuzagi -> atlanir
     ]
     out = ig_session.cdp_cookies_to_netscape(cdp)
     assert out == [

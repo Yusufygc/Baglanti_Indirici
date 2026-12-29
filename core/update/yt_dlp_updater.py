@@ -1,4 +1,5 @@
 import hashlib
+import http.client
 import io
 import os
 import shutil
@@ -75,7 +76,11 @@ class YtDlpUpdater:
     def _download_wheel(self, release: ReleaseInfo, progress_callback) -> bytes:
         try:
             with urllib.request.urlopen(release.wheel_url, timeout=30) as resp:
-                total = release.size or int(resp.headers.get("Content-Length", 0))
+                try:
+                    header_len = int(resp.headers.get("Content-Length") or 0)
+                except (TypeError, ValueError):
+                    header_len = 0
+                total = release.size or header_len
                 chunks = []
                 read = 0
                 while True:
@@ -87,7 +92,7 @@ class YtDlpUpdater:
                     if progress_callback and total:
                         progress_callback(int(read * 100 / total))
                 data = b"".join(chunks)
-        except OSError as exc:
+        except (OSError, http.client.HTTPException) as exc:
             raise UpdateError(f"yt-dlp indirilemedi: {exc}") from exc
 
         if release.sha256:

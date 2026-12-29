@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-from dataclasses import asdict
+from contextlib import closing
+from dataclasses import asdict, fields
 from pathlib import Path
 
+from core.config import get_user_data_dir
 from core.domain import DownloadJob, DownloadOptions, JobStatus
 
 
@@ -17,39 +19,40 @@ class HistoryRepository:
 
     @staticmethod
     def default_path() -> str:
-        return os.path.join(Path.home(), ".baglanti_indirici", "history.sqlite3")
+        return os.path.join(get_user_data_dir(), "history.sqlite3")
 
     def add_or_update(self, job: DownloadJob) -> None:
-        with self._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO download_history (
-                    id, url, normalized_url, platform, options_json, status,
-                    created_at, started_at, finished_at, output_path, error_message,
-                    title, progress_percent, status_message
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET
-                    url=excluded.url,
-                    normalized_url=excluded.normalized_url,
-                    platform=excluded.platform,
-                    options_json=excluded.options_json,
-                    status=excluded.status,
-                    created_at=excluded.created_at,
-                    started_at=excluded.started_at,
-                    finished_at=excluded.finished_at,
-                    output_path=excluded.output_path,
-                    error_message=excluded.error_message,
-                    title=excluded.title,
-                    progress_percent=excluded.progress_percent,
-                    status_message=excluded.status_message
-                """,
-                self._row_values(job),
-            )
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute(
+                    """
+                    INSERT INTO download_history (
+                        id, url, normalized_url, platform, options_json, status,
+                        created_at, started_at, finished_at, output_path, error_message,
+                        title, progress_percent, status_message
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        url=excluded.url,
+                        normalized_url=excluded.normalized_url,
+                        platform=excluded.platform,
+                        options_json=excluded.options_json,
+                        status=excluded.status,
+                        created_at=excluded.created_at,
+                        started_at=excluded.started_at,
+                        finished_at=excluded.finished_at,
+                        output_path=excluded.output_path,
+                        error_message=excluded.error_message,
+                        title=excluded.title,
+                        progress_percent=excluded.progress_percent,
+                        status_message=excluded.status_message
+                    """,
+                    self._row_values(job),
+                )
 
     def list_recent(self, limit: int = 50) -> list[DownloadJob]:
         # Gecmis yalnizca BASARIYLA tamamlanan indirmeleri gosterir; basarisiz
         # veya iptal edilen isler gecmise dusmemelidir.
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             rows = conn.execute(
                 """
                 SELECT * FROM download_history
@@ -62,7 +65,7 @@ class HistoryRepository:
         return [self._job_from_row(row) for row in rows]
 
     def get(self, job_id: str) -> DownloadJob | None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             row = conn.execute(
                 "SELECT * FROM download_history WHERE id = ?",
                 (job_id,),
@@ -70,46 +73,49 @@ class HistoryRepository:
         return self._job_from_row(row) if row else None
 
     def delete(self, job_id: str) -> None:
-        with self._connect() as conn:
-            conn.execute("DELETE FROM download_history WHERE id = ?", (job_id,))
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute("DELETE FROM download_history WHERE id = ?", (job_id,))
 
     def clear(self) -> None:
-        with self._connect() as conn:
-            conn.execute("DELETE FROM download_history")
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute("DELETE FROM download_history")
 
     def _connect(self):
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path, timeout=5.0)
         conn.row_factory = sqlite3.Row
         return conn
 
     def _init_schema(self) -> None:
-        with self._connect() as conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS download_history (
-                    id TEXT PRIMARY KEY,
-                    url TEXT NOT NULL,
-                    normalized_url TEXT NOT NULL,
-                    platform TEXT NOT NULL,
-                    options_json TEXT NOT NULL,
-                    status TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    started_at TEXT,
-                    finished_at TEXT,
-                    output_path TEXT,
-                    error_message TEXT,
-                    title TEXT,
-                    progress_percent INTEGER NOT NULL DEFAULT 0,
-                    status_message TEXT NOT NULL DEFAULT ''
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS download_history (
+                        id TEXT PRIMARY KEY,
+                        url TEXT NOT NULL,
+                        normalized_url TEXT NOT NULL,
+                        platform TEXT NOT NULL,
+                        options_json TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        started_at TEXT,
+                        finished_at TEXT,
+                        output_path TEXT,
+                        error_message TEXT,
+                        title TEXT,
+                        progress_percent INTEGER NOT NULL DEFAULT 0,
+                        status_message TEXT NOT NULL DEFAULT ''
+                    )
+                    """
                 )
-                """
-            )
-            columns = {
-                row["name"]
-                for row in conn.execute("PRAGMA table_info(download_history)").fetchall()
-            }
-            if "title" not in columns:
-                conn.execute("ALTER TABLE download_history ADD COLUMN title TEXT")
+                columns = {
+                    row["name"]
+                    for row in conn.execute("PRAGMA table_info(download_history)").fetchall()
+                }
+                if "title" not in columns:
+                    conn.execute("ALTER TABLE download_history ADD COLUMN title TEXT")
 
     @staticmethod
     def _row_values(job: DownloadJob) -> tuple:
@@ -132,7 +138,9 @@ class HistoryRepository:
 
     @staticmethod
     def _job_from_row(row: sqlite3.Row) -> DownloadJob:
-        options = DownloadOptions(**json.loads(row["options_json"]))
+        raw_options = json.loads(row["options_json"])
+        valid_keys = {f.name for f in fields(DownloadOptions)}
+        options = DownloadOptions(**{k: v for k, v in raw_options.items() if k in valid_keys})
         return DownloadJob(
             id=row["id"],
             url=row["url"],

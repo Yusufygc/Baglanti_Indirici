@@ -1,3 +1,7 @@
+import json
+import sqlite3
+from contextlib import closing
+
 from core.domain import DownloadJob, DownloadOptions, JobStatus
 from core.history import HistoryRepository
 
@@ -65,3 +69,43 @@ def test_history_repository_clear_removes_rows(tmp_path):
     repo.clear()
 
     assert repo.list_recent() == []
+
+
+def test_history_repository_ignores_legacy_option_fields(tmp_path):
+    db_path = str(tmp_path / "history.sqlite3")
+    repo = HistoryRepository(db_path)
+    legacy_options = json.dumps({
+        "download_dir": str(tmp_path),
+        "mode": "video",
+        "filename": "eski",
+        "is_playlist": False,
+        "quality": "best",
+        "audio_bitrate": "192",
+        "subtitles": False,
+    })
+    with closing(sqlite3.connect(db_path)) as conn:
+        with conn:
+            conn.execute(
+                """
+                INSERT INTO download_history (
+                    id, url, normalized_url, platform, options_json, status,
+                    created_at, finished_at, progress_percent, status_message
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "legacy-1",
+                    "https://example.com/v",
+                    "https://example.com/v",
+                    "Web",
+                    legacy_options,
+                    JobStatus.COMPLETED.value,
+                    "2026-01-01T00:00:00+00:00",
+                    "2026-01-01T00:01:00+00:00",
+                    100,
+                    "Tamamlandi",
+                ),
+            )
+
+    recent = repo.list_recent()
+    assert len(recent) == 1
+    assert recent[0].options.filename == "eski"

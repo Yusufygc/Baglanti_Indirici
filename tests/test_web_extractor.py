@@ -1,4 +1,4 @@
-from core.web.extractor import WebMediaExtractor
+from core.web.extractor import HtmlFetcher, WebMediaExtractor
 
 
 class FakeFetcher:
@@ -46,3 +46,8 @@ def test_empty_page_returns_none():
         "https://site.test/empty": "<html></html>",
     }))
     assert extractor.find("https://site.test/empty") is None
+
+
+def test_html_fetcher_rejects_non_http_schemes():
+    fetcher = HtmlFetcher()
+    assert fetcher.fetch("file:///C:/Windows/win.ini", "https://site.test") is None

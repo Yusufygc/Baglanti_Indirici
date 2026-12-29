@@ -46,7 +46,7 @@ class YtDlpClient:
         try:
             self._run(url, options)
         except DownloadError as exc:
-            raise self._friendly_error(exc) from exc
+            raise self._friendly_error(exc, url) from exc
 
     def _run(self, url, options):
         try:
@@ -61,9 +61,13 @@ class YtDlpClient:
             self.active_downloader = None
 
     @classmethod
-    def _friendly_error(cls, exc):
+    def _friendly_error(cls, exc, url: str = ""):
         message = str(exc)
         lowered = message.lower()
-        if any(marker in lowered for marker in _LOGIN_REQUIRED_MARKERS):
+        is_instagram = (
+            "[instagram]" in lowered
+            or PlatformService.detect(url) == "Instagram"
+        )
+        if is_instagram and any(marker in lowered for marker in _LOGIN_REQUIRED_MARKERS):
             return DownloadError(ig_session.INSTAGRAM_LOGIN_REQUIRED_MSG)
         return exc

@@ -40,6 +40,8 @@ def install_excepthook() -> None:
 
     def _hook(exctype, value, tb):
         logger.critical("Yakalanmamis hata", exc_info=(exctype, value, tb))
+        if not getattr(sys, "frozen", False):
+            sys.__excepthook__(exctype, value, tb)
 
     sys.excepthook = _hook
 
@@ -61,6 +63,8 @@ def enable_native_crash_dump() -> None:
     referans), aksi halde GC tarafindan kapatilip faulthandler islevsiz kalir.
     """
     global _native_crash_file
+    if _native_crash_file is not None and not _native_crash_file.closed:
+        return
     _configure()
     os.makedirs(_LOG_DIR, exist_ok=True)
     _native_crash_file = open(_NATIVE_CRASH_LOG_PATH, "a", encoding="utf-8")

@@ -63,6 +63,7 @@ class DownloadQueueService:
     def mark_progress(self, job_id: str, percent: int, message: str) -> DownloadJob | None:
         return self._update_job(
             job_id,
+            persist=False,
             progress_percent=percent,
             status_message=message,
         )
@@ -71,7 +72,7 @@ class DownloadQueueService:
         return self._update_job(job_id, platform=platform)
 
     def mark_message(self, job_id: str, message: str) -> DownloadJob | None:
-        return self._update_job(job_id, status_message=message)
+        return self._update_job(job_id, persist=False, status_message=message)
 
     def mark_title(self, job_id: str, title: str) -> DownloadJob | None:
         cleaned = " ".join((title or "").split())
@@ -169,14 +170,15 @@ class DownloadQueueService:
         with self._lock:
             return bool(self._queue or self._running)
 
-    def _update_job(self, job_id: str, **changes) -> DownloadJob | None:
+    def _update_job(self, job_id: str, persist: bool = True, **changes) -> DownloadJob | None:
         with self._lock:
             job = self._jobs.get(job_id)
             if not job:
                 return None
             updated = job.update(**changes)
             self._jobs[job_id] = updated
-            self._persist(updated)
+            if persist:
+                self._persist(updated)
             return updated
 
     def _persist(self, job: DownloadJob) -> None:
