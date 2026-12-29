@@ -58,3 +58,17 @@ def test_classic_font_stack_contains_profile_and_fallbacks():
     assert "'Playfair Display'" in stack
     assert "'Segoe UI'" in stack
     assert "'sans-serif'" in stack
+
+
+def test_font_files_for_profile_loads_only_needed_ttfs():
+    from ui.assets.font_manager import FontManager
+
+    system_files = [p.name for p in FontManager.font_files_for_profile("system")]
+    assert system_files == ["JetBrainsMono-Bold.ttf", "JetBrainsMono-Regular.ttf"]
+
+    modern_files = [p.name for p in FontManager.font_files_for_profile("modern")]
+    assert modern_files == [
+        "InterVariable.ttf",
+        "JetBrainsMono-Bold.ttf",
+        "JetBrainsMono-Regular.ttf",
+    ]

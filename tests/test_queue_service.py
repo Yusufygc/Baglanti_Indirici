@@ -76,3 +76,24 @@ def test_queue_service_skips_persist_on_progress_and_persists_on_complete(tmp_pa
 
     queue.mark_completed(job.id, str(tmp_path))
     assert repo.writes == writes_before_progress + 1
+
+
+def test_queue_service_prunes_finished_jobs_from_memory_while_retry_works(tmp_path):
+    repo = HistoryRepository(str(tmp_path / "history.sqlite3"))
+    queue = DownloadQueueService(repo)
+    options = DownloadOptions(download_dir=str(tmp_path))
+
+    first = queue.enqueue("https://example.com/1", options)
+    queue.next_job()
+    queue.mark_completed(first.id, str(tmp_path))
+    assert queue.list_jobs() == []
+
+    second = queue.enqueue("https://example.com/2", options)
+    queue.next_job()
+    queue.mark_failed(second.id, "boom")
+    assert queue.list_jobs() == []
+
+    retried = queue.retry(second.id)
+    assert retried is not None
+    assert retried.id != second.id
+    assert retried.status == JobStatus.QUEUED

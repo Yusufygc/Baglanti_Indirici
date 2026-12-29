@@ -20,7 +20,7 @@ import socket
 import subprocess
 
 from PySide6.QtCore import QTimer, QUrl, Signal
-from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply
+from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtWebSockets import QWebSocket
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
@@ -193,6 +193,7 @@ class InstagramLoginDialog(QDialog):
         self.accept()
 
     def _on_ws_error(self, *_args):
+        self._cookie_timer.stop()
         # Kullanıcı tarayıcıyı kapatırsa ya da CDP kopar sa bilgilendir.
         if not self._saved:
             self._status.setText(

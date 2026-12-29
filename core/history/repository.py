@@ -22,10 +22,9 @@ class HistoryRepository:
         return os.path.join(get_user_data_dir(), "history.sqlite3")
 
     def add_or_update(self, job: DownloadJob) -> None:
-        with closing(self._connect()) as conn:
-            with conn:
-                conn.execute(
-                    """
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                """
                     INSERT INTO download_history (
                         id, url, normalized_url, platform, options_json, status,
                         created_at, started_at, finished_at, output_path, error_message,
@@ -46,8 +45,8 @@ class HistoryRepository:
                         progress_percent=excluded.progress_percent,
                         status_message=excluded.status_message
                     """,
-                    self._row_values(job),
-                )
+                self._row_values(job),
+            )
 
     def list_recent(self, limit: int = 50) -> list[DownloadJob]:
         # Gecmis yalnizca BASARIYLA tamamlanan indirmeleri gosterir; basarisiz
@@ -57,7 +56,7 @@ class HistoryRepository:
                 """
                 SELECT * FROM download_history
                 WHERE status = ?
-                ORDER BY COALESCE(finished_at, started_at, created_at) DESC
+                ORDER BY finished_at DESC, created_at DESC
                 LIMIT ?
                 """,
                 (JobStatus.COMPLETED.value, limit),
@@ -73,14 +72,12 @@ class HistoryRepository:
         return self._job_from_row(row) if row else None
 
     def delete(self, job_id: str) -> None:
-        with closing(self._connect()) as conn:
-            with conn:
-                conn.execute("DELETE FROM download_history WHERE id = ?", (job_id,))
+        with closing(self._connect()) as conn, conn:
+            conn.execute("DELETE FROM download_history WHERE id = ?", (job_id,))
 
     def clear(self) -> None:
-        with closing(self._connect()) as conn:
-            with conn:
-                conn.execute("DELETE FROM download_history")
+        with closing(self._connect()) as conn, conn:
+            conn.execute("DELETE FROM download_history")
 
     def _connect(self):
         conn = sqlite3.connect(self.db_path, timeout=5.0)
@@ -88,10 +85,9 @@ class HistoryRepository:
         return conn
 
     def _init_schema(self) -> None:
-        with closing(self._connect()) as conn:
-            with conn:
-                conn.execute(
-                    """
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                """
                     CREATE TABLE IF NOT EXISTS download_history (
                         id TEXT PRIMARY KEY,
                         url TEXT NOT NULL,
@@ -109,13 +105,19 @@ class HistoryRepository:
                         status_message TEXT NOT NULL DEFAULT ''
                     )
                     """
-                )
-                columns = {
-                    row["name"]
-                    for row in conn.execute("PRAGMA table_info(download_history)").fetchall()
-                }
-                if "title" not in columns:
-                    conn.execute("ALTER TABLE download_history ADD COLUMN title TEXT")
+            )
+            columns = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(download_history)").fetchall()
+            }
+            if "title" not in columns:
+                conn.execute("ALTER TABLE download_history ADD COLUMN title TEXT")
+            conn.execute(
+                """
+                    CREATE INDEX IF NOT EXISTS idx_history_status_finished
+                    ON download_history(status, finished_at DESC)
+                    """
+            )
 
     @staticmethod
     def _row_values(job: DownloadJob) -> tuple:

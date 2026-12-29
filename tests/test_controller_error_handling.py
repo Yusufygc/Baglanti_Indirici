@@ -20,6 +20,9 @@ class _FakeView:
     def render_history(self, jobs):
         self.history_renders.append(jobs)
 
+    def render_queue(self, jobs):
+        self.queue_jobs.extend(jobs)
+
     def flash_compact_result(self, success):
         self.compact_flashes.append(success)
 
@@ -120,3 +123,27 @@ def test_on_job_updated_failed_instagram_login_without_session_does_not_clear(mo
     assert cleared == []
     assert len(view.ig_prompts) == 1
     assert view.compact_flashes == [False]
+
+
+def test_on_job_updated_skips_history_render_when_hidden():
+    view = _FakeView()
+    view.is_history_visible = lambda: False
+    controller = MainWindowController(view, history_repository=_FakeHistoryRepository())
+
+    controller._on_job_updated(_make_job(JobStatus.COMPLETED))
+    controller._on_queue_idle()
+
+    assert view.history_renders == []
+
+
+def test_on_job_updated_renders_history_only_for_completed_when_visible():
+    view = _FakeView()
+    view.is_history_visible = lambda: True
+    controller = MainWindowController(view, history_repository=_FakeHistoryRepository())
+
+    controller._on_job_updated(_make_job(JobStatus.FAILED, "hata"))
+    controller._on_job_updated(_make_job(JobStatus.CANCELLED))
+    assert view.history_renders == []
+
+    controller._on_job_updated(_make_job(JobStatus.COMPLETED))
+    assert len(view.history_renders) == 1

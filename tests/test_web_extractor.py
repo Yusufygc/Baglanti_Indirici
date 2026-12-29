@@ -51,3 +51,16 @@ def test_empty_page_returns_none():
 def test_html_fetcher_rejects_non_http_schemes():
     fetcher = HtmlFetcher()
     assert fetcher.fetch("file:///C:/Windows/win.ini", "https://site.test") is None
+
+
+def test_web_extractor_respects_is_cancelled():
+    calls = []
+
+    class CountingFetcher:
+        def fetch(self, url, referer):
+            calls.append(url)
+            return '<iframe src="/inner"></iframe>'
+
+    extractor = WebMediaExtractor(fetcher=CountingFetcher())
+    assert extractor.find("https://site.test/outer", is_cancelled=lambda: True) is None
+    assert calls == []

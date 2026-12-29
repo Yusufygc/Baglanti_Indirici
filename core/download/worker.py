@@ -1,3 +1,5 @@
+import time
+
 from PySide6.QtCore import QObject, QThread, Signal
 
 from core.domain import DownloadOptions
@@ -22,6 +24,8 @@ class DownloadQueueWorker(QThread):
         self.signals = QueueWorkerSignals()
         self._active_service = None
         self._active_job_id: str | None = None
+        self._last_progress_emit: dict[str, tuple[int, str, float]] = {}
+        self._progress_interval_s = 0.1
 
     def cancel_job(self, job_id: str):
         job = self.queue_service.cancel(job_id)
@@ -50,7 +54,7 @@ class DownloadQueueWorker(QThread):
                             job_id,
                             platform,
                         ),
-                        folder_prepared=lambda path: output_path.update(value=path),
+                        folder_prepared=lambda path, out=output_path: out.update(value=path),
                         started=lambda message, job_id=job.id: self._set_message(job_id, message),
                         progress=lambda percent, message, job_id=job.id: self._set_progress(
                             job_id,
@@ -99,6 +103,7 @@ class DownloadQueueWorker(QThread):
             finally:
                 self._active_service = None
                 self._active_job_id = None
+                self._last_progress_emit.pop(job.id, None)
 
         self.signals.queue_idle.emit()
 
@@ -125,6 +130,16 @@ class DownloadQueueWorker(QThread):
             self.signals.job_updated.emit(job)
 
     def _set_progress(self, job_id: str, percent: int, message: str) -> None:
+        now = time.monotonic()
+        last = self._last_progress_emit.get(job_id)
+        if (
+            last is not None
+            and percent < 100
+            and percent == last[0]
+            and (now - last[2]) < self._progress_interval_s
+        ):
+            return
+        self._last_progress_emit[job_id] = (percent, message, now)
         job = self.queue_service.mark_progress(job_id, percent, message)
         if job:
             self.signals.job_updated.emit(job)

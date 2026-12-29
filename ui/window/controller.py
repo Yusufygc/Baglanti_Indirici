@@ -100,7 +100,10 @@ class MainWindowController:
 
     def _on_job_updated(self, job):
         self.view.upsert_queue_job(job)
-        if job.status in (JobStatus.COMPLETED, JobStatus.FAILED, JobStatus.CANCELLED):
+        if (
+            job.status == JobStatus.COMPLETED
+            and getattr(self.view, "is_history_visible", lambda: True)()
+        ):
             self.view.render_history(self.list_history())
         if job.status == JobStatus.RUNNING:
             self.view.set_status(f"Platform: {job.platform}  -  Indiriliyor...")
@@ -136,7 +139,6 @@ class MainWindowController:
     def _on_queue_idle(self):
         self.clear_worker()
         self.view.render_queue(self.queue_service.active_jobs())
-        self.view.render_history(self.list_history())
         self.view.set_status("Hazir")
 
     def check_for_yt_dlp_update(self):

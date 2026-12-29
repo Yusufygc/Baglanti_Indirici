@@ -69,7 +69,10 @@ class DownloadEngine:
 
     def _download_with_web_fallback(self, request, target_dir, events, is_cancelled):
         events.started("Sayfa analiz ediliyor...")
-        result = self.web_extractor.extract(request.url)
+        if self.web_extractor is WebMediaExtractor:
+            result = self.web_extractor.extract(request.url, is_cancelled=is_cancelled)
+        else:
+            result = self.web_extractor.extract(request.url)
         if not result:
             raise DownloadError(
                 "Bu sayfada indirilebilir video kaynağı bulunamadı veya kaynak korumalı."

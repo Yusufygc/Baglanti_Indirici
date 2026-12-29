@@ -17,11 +17,26 @@ class FontManager:
     _base_dir: str | None = None
 
     @classmethod
+    def font_files_for_profile(cls, profile_name: str | None = None) -> list[Path]:
+        profile = get_font_profile(profile_name)
+        targets = {
+            "".join(ch for ch in family.lower() if ch.isalnum())
+            for family in (*profile["ui_families"], *profile["mono_families"])
+        }
+        matched: list[Path] = []
+        for font_file in sorted(cls.font_dir().glob("*.ttf")):
+            base_name = font_file.stem.split("-", 1)[0]
+            stem_key = "".join(ch for ch in base_name.lower() if ch.isalnum())
+            if any(stem_key.startswith(t) or t.startswith(stem_key) for t in targets):
+                matched.append(font_file)
+        return matched
+
+    @classmethod
     def load_fonts(cls):
         if cls._loaded:
             return
 
-        for font_file in cls.font_dir().glob("*.ttf"):
+        for font_file in cls.font_files_for_profile():
             QFontDatabase.addApplicationFont(str(font_file))
 
         cls._loaded = True

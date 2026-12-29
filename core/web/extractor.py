@@ -7,7 +7,6 @@ import urllib.request
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
-
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -143,10 +142,10 @@ class WebMediaExtractor:
         self.resolver = resolver or MediaUrlResolver()
 
     @staticmethod
-    def extract(url: str) -> WebMediaResult | None:
-        return WebMediaExtractor().find(url)
+    def extract(url: str, is_cancelled=None) -> WebMediaResult | None:
+        return WebMediaExtractor().find(url, is_cancelled=is_cancelled)
 
-    def find(self, url: str) -> WebMediaResult | None:
+    def find(self, url: str, is_cancelled=None) -> WebMediaResult | None:
         normalized_url = self.resolver.normalize(url)
         if self.resolver.is_media_url(normalized_url):
             return WebMediaResult(
@@ -154,7 +153,13 @@ class WebMediaExtractor:
                 source_page_url=normalized_url,
                 media_type=self.resolver.media_type(normalized_url),
             )
-        return self._extract_from_page(normalized_url, normalized_url, depth=0, visited=set())
+        return self._extract_from_page(
+            normalized_url,
+            normalized_url,
+            depth=0,
+            visited=set(),
+            is_cancelled=is_cancelled,
+        )
 
     def _extract_from_page(
         self,
@@ -162,8 +167,9 @@ class WebMediaExtractor:
         original_url: str,
         depth: int,
         visited: set[str],
+        is_cancelled=None,
     ) -> WebMediaResult | None:
-        if depth > MAX_IFRAME_DEPTH or len(visited) >= MAX_VISITED_PAGES:
+        if (is_cancelled and is_cancelled()) or depth > MAX_IFRAME_DEPTH or len(visited) >= MAX_VISITED_PAGES:
             return None
 
         normalized_url = self.resolver.normalize(url)
@@ -193,8 +199,16 @@ class WebMediaExtractor:
                 )
 
         for iframe in candidates["iframes"]:
+            if is_cancelled and is_cancelled():
+                return None
             iframe_url = self.resolver.resolve(iframe, normalized_url)
-            result = self._extract_from_page(iframe_url, original_url, depth + 1, visited)
+            result = self._extract_from_page(
+                iframe_url,
+                original_url,
+                depth + 1,
+                visited,
+                is_cancelled=is_cancelled,
+            )
             if result:
                 return result
 

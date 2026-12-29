@@ -83,26 +83,32 @@ class DownloadQueueService:
     def mark_completed(self, job_id: str, output_path: str | None = None) -> DownloadJob | None:
         with self._lock:
             self._running.discard(job_id)
-        return self._update_job(
-            job_id,
-            status=JobStatus.COMPLETED,
-            finished_at=utc_now_iso(),
-            output_path=output_path,
-            progress_percent=100,
-            status_message="Tamamlandi",
-            error_message=None,
-        )
+            updated = self._update_job(
+                job_id,
+                status=JobStatus.COMPLETED,
+                finished_at=utc_now_iso(),
+                output_path=output_path,
+                progress_percent=100,
+                status_message="Tamamlandi",
+                error_message=None,
+            )
+            if self.history_repository:
+                self._jobs.pop(job_id, None)
+            return updated
 
     def mark_failed(self, job_id: str, message: str) -> DownloadJob | None:
         with self._lock:
             self._running.discard(job_id)
-        return self._update_job(
-            job_id,
-            status=JobStatus.FAILED,
-            finished_at=utc_now_iso(),
-            error_message=message,
-            status_message=message,
-        )
+            updated = self._update_job(
+                job_id,
+                status=JobStatus.FAILED,
+                finished_at=utc_now_iso(),
+                error_message=message,
+                status_message=message,
+            )
+            if self.history_repository:
+                self._jobs.pop(job_id, None)
+            return updated
 
     def mark_cancelled(self, job_id: str) -> DownloadJob | None:
         with self._lock:

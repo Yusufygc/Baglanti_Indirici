@@ -83,29 +83,38 @@ def test_history_repository_ignores_legacy_option_fields(tmp_path):
         "audio_bitrate": "192",
         "subtitles": False,
     })
-    with closing(sqlite3.connect(db_path)) as conn:
-        with conn:
-            conn.execute(
-                """
+    with closing(sqlite3.connect(db_path)) as conn, conn:
+        conn.execute(
+            """
                 INSERT INTO download_history (
                     id, url, normalized_url, platform, options_json, status,
                     created_at, finished_at, progress_percent, status_message
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (
-                    "legacy-1",
-                    "https://example.com/v",
-                    "https://example.com/v",
-                    "Web",
-                    legacy_options,
-                    JobStatus.COMPLETED.value,
-                    "2026-01-01T00:00:00+00:00",
-                    "2026-01-01T00:01:00+00:00",
-                    100,
-                    "Tamamlandi",
-                ),
-            )
+            (
+                "legacy-1",
+                "https://example.com/v",
+                "https://example.com/v",
+                "Web",
+                legacy_options,
+                JobStatus.COMPLETED.value,
+                "2026-01-01T00:00:00+00:00",
+                "2026-01-01T00:01:00+00:00",
+                100,
+                "Tamamlandi",
+            ),
+        )
 
     recent = repo.list_recent()
     assert len(recent) == 1
     assert recent[0].options.filename == "eski"
+
+
+def test_history_repository_creates_status_finished_index(tmp_path):
+    db_path = str(tmp_path / "history.sqlite3")
+    HistoryRepository(db_path)
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        index_names = {row[1] for row in conn.execute("PRAGMA index_list(download_history)").fetchall()}
+
+    assert "idx_history_status_finished" in index_names
