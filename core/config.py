@@ -1,5 +1,8 @@
 import os
+import shutil
 import sys
+
+USER_DATA_ENV = "BAGLANTIINDIRICI_HOME"
 
 def get_base_path():
     """
@@ -22,7 +25,8 @@ def get_user_data_dir():
     core/settings.py, core/history/repository.py ve core/instagram/session.py
     ayni koku kullanir.
     """
-    path = os.path.join(os.path.expanduser("~"), ".baglanti_indirici")
+    override = os.environ.get(USER_DATA_ENV, "").strip()
+    path = override if override else os.path.join(os.path.expanduser("~"), ".baglanti_indirici")
     os.makedirs(path, exist_ok=True)
     return path
 
@@ -57,7 +61,12 @@ def get_ffmpeg_path():
     if os.path.exists(r'C:\ffmpeg\bin\ffmpeg.exe'):
         return r'C:\ffmpeg\bin\ffmpeg.exe'
         
-    # 4. Sadece komut ismi döndür (sistem path'inde varsa çalışır)
+    # 4. Sistem PATH'inde ffmpeg ara
+    which_ffmpeg = shutil.which("ffmpeg")
+    if which_ffmpeg:
+        return which_ffmpeg
+
+    # 5. Sadece komut ismi döndür (sistem path'inde varsa çalışır)
     return 'ffmpeg'
 
 def get_yt_dlp_update_dir():

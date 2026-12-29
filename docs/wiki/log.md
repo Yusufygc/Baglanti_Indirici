@@ -2,6 +2,36 @@
 
 Kronolojik kayıt, en yeni en üstte. Format: `## [YYYY-AA-GG] [İŞLEM_TİPİ] | Kısa Açıklama`
 
+## [2026-12-30] FEATURE | Python 3.13 Prod hazirligi (kararli exe, Inno Setup, GitHub guncelleme, CI/CD)
+
+`D002-HazirPromptlar/Prod hazırlığı` rehberleri Python 3.13.17 ile kuruldu:
+
+- **Temel & yalitim:** `.gitattributes` (`eol=lf`), `version.py` (`1.0.0`, `Yusufygc/Baglanti_Indirici`), `requirements-dev.txt`, `requirements-build.txt` (`pyinstaller==6.21.0`), temiz Python 3.13 `.venv`, `BAGLANTIINDIRICI_HOME` destegi (`core/config.py`) ve `tests/conftest.py` (`%TEMP%` temizligi).
+- **Kararli exe & Inno Setup:** `packaging/launcher.py` (sabit 3 satir), `packaging/launcher_version_info.txt` (sabit `1.0.0.0`), `build_exe.py` (`--debug=noarchive`, `--noupx`, `--onedir`, `SOURCE_DATE_EPOCH=1700000000`, `Qt6WebSockets`/`Qt6Network` korunarak Qt budamasi, harici `lib/yt_dlp` kopyasi, `launcher.sha256` kapisi), `packaging/BaglantiIndirici.iss` (`PrivilegesRequired=lowest`, `[InstallDelete]` `_internal` + `lib\yt_dlp`, `RelaunchAfterUpdate`), `build_verify.py` (kayit/kisayol yedekli + `proc.wait`), `build_installer.py` (`prune_old_installers`).
+- **Uygulama ici guncelleme (GitHub Releases):** `yt-dlp` PyPI guncelleyicisine dokunulmadan `core/update/app_update_service.py`, `app_update_worker.py` ve `ui/window/update_dialog.py` eklendi (`main.py` acilista `cleanup_update_dir()` + 3 sn sonra denetim).
+- **Surum & CI/CD:** `tools/release.py`, `.github/workflows/ci.yml` ve `.github/workflows/release.yml` (`python-version: "3.13"`).
+- **Dogrulama:** 97/97 pytest gecti, `%TEMP%` artigi `0 -> 0`, `ruff check .` temiz. Arka arkaya 3 yerel derlemede `BaglantiIndirici.exe` SHA-256 ozeti ayni: `c5933ca4738a357a421a81e5ec0901eb75deb43d60d3c6cf689f75342f0df1a6`. `BaglantiIndirici-Setup-1.0.0.exe` (84.1 MB) sessiz kurulum, kurulan exe acilisi ve kaldirici denemesinden gecti.
+- **Dogrulanmayan:** GitHub Actions bulut kosusu, CI exe ozeti eslesmesi ve gercek Release ile uctan uca guncelleme/yukseltme artik testi.
+
+## [2026-12-30] UI | Sifir ziplamali sabit aktivite paneli ve DownloadRowCard
+
+Tek dev `QScrollArea` ve gizlenip acilan `progress_container` (indirme baslayip bitince pencereyi uzatip kisaltiyordu) kaldirildi. Yerine:
+
+- Linear/Raycast mat koyu/acik tema paleti (`ui/themeing/theme.py`, `style_sections.py`) ve golgesiz/glow'suz bilesenler (`ui/widgets/components.py`).
+- Ozel `DownloadRowCard` widget'i (`ui/widgets/download_row.py`): 3px platform seridi, tek satir baslik + mod rozeti, yalnizca indirilirken gorunen 4px progress bar, tek satir meta/hata ve 30x30 aksiyon ikonlari (`✕`, `📂`, `↻`); `update_job` ile yerinde guncellenir.
+- Sabit iskelet `MainWindow`: 52px ust bar, Hero URL kutusu + kompakt arac cubugu (`Video | Ses (MP3) | Playlist`, klasor chip'i, katlanabilir `✎ Ozel ad`), kalan tum yuksekligi tutan sekmeli aktivite paneli (`Tumu` | `Aktif` | `Gecmis`). Offscreen testte pencere yuksekligi `700px` sabit kaldi.
+
+## [2026-12-30] PERF | Ilerleme sinyali, gecmis sorgusu, font ve kuyruk optimizasyonlari
+
+7 optimizasyon uygulandi:
+
+- `DownloadQueueWorker._set_progress` icin `100 ms` / yuzde degisimi throttle; `MainWindow.set_status` icin `(text, error, width)` erken donus ve yalnizca hata durumu degistiginde `setStyleSheet`.
+- `render_history` yalnizca gecmis gorunurken ve `COMPLETED` durumunda cagriliyor (`_on_queue_idle` cift cagrisi kaldirildi).
+- `FontManager.load_fonts()` artik yalnizca aktif profilin font dosyalarini yukluyor (`system` -> yalnizca `JetBrainsMono-*.ttf`).
+- `HistoryRepository` icin `idx_history_status_finished (status, finished_at DESC)` bilesik indeksi eklendi.
+- `DownloadQueueService` tamamlanan/basarisiz isleri `history_repository` varken `_jobs` belleginden cikariyor (`O(N)` -> `O(Q)`; `retry()` DB'den okuyor).
+- `WebMediaExtractor` icine `is_cancelled` kontrolu ve `InstagramLoginDialog._on_ws_error` icine `self._cookie_timer.stop()` eklendi.
+
 ## [2026-12-30] FIX | Kapsamli kod incelemesi bulgulari duzeltildi
 
 Tum proje katmanlarinda yapilan kod incelemesi sonucunda 15 bulgu duzeltildi ve olu kod temizlendi:

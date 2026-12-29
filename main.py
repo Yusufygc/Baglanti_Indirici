@@ -20,9 +20,37 @@ from core.logger import enable_native_crash_dump, get_logger, install_excepthook
 install_excepthook()
 enable_native_crash_dump()
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
+
+from core.update.app_update_service import cleanup_update_dir, update_check_allowed
 from ui.assets.font_manager import FontManager
 from ui.window.main_window import MainWindow
+
+
+def _schedule_app_update_check(app: QApplication, window: MainWindow) -> None:
+    if not update_check_allowed():
+        return
+
+    from core.update.app_update_worker import AppUpdateCheckWorker
+    from ui.window.update_dialog import AppUpdateDialog
+
+    state: dict = {"worker": None}
+
+    def _start() -> None:
+        worker = AppUpdateCheckWorker()
+        state["worker"] = worker
+
+        def _on_found(info) -> None:
+            dialog = AppUpdateDialog(info, parent=window)
+            dialog.quit_requested.connect(app.quit)
+            dialog.exec()
+
+        worker.signals.update_found.connect(_on_found)
+        worker.start()
+
+    QTimer.singleShot(3000, _start)
+
 
 def main():
     """
@@ -30,6 +58,7 @@ def main():
     """
     logger = get_logger("app")
     logger.info("Uygulama basladi")
+    cleanup_update_dir()
 
     app = QApplication(sys.argv)
     FontManager.load_fonts()
@@ -38,6 +67,7 @@ def main():
     # Ana pencereyi oluştur ve göster
     window = MainWindow()
     window.show()
+    _schedule_app_update_check(app, window)
 
     exit_code = app.exec()
     logger.info("Uygulama kapandi (exit_code=%s)", exit_code)
